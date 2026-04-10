@@ -1,0 +1,655 @@
+/// HTML renderer for parsed ChatLog AST.
+///
+/// Produces a self-contained HTML file with embedded CSS, JS, and themes.
+/// All styling uses CSS custom properties for theme switching.
+
+use pulldown_cmark::{CodeBlockKind, Event, Options, Parser, Tag, TagEnd};
+
+use crate::ast::*;
+use crate::highlight::Highlighter;
+use crate::themes;
+
+pub fn render(chat_log: &ChatLog) -> String {
+    let all_themes = themes::all_themes();
+    let theme_css = themes::generate_theme_css(&all_themes);
+    let theme_selector = themes::generate_theme_selector_html(&all_themes);
+    let highlighter = Highlighter::new();
+
+    let mut html = String::new();
+
+    // HTML head
+    html.push_str(&format!(
+        r#"<!DOCTYPE html>
+<html lang="en" data-theme="midnight">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0">
+<title>Session: {title}</title>
+<style>
+{theme_css}
+{base_css}
+</style>
+</head>
+<body>
+"#,
+        title = get_session_title(chat_log),
+        theme_css = theme_css,
+        base_css = BASE_CSS,
+    ));
+
+    // Render sections
+    let mut first_session = true;
+    for section in &chat_log.sections {
+        match section {
+            Section::Session(meta) => {
+                if first_session {
+                    html.push_str(&render_session_header(meta, &theme_selector));
+                    first_session = false;
+                }
+            }
+            Section::HumanTurn { speaker, content } => {
+                html.push_str(&render_human_turn(speaker, content, &highlighter));
+            }
+            Section::AgentTurn {
+                speaker,
+                tool_calls,
+                content,
+            } => {
+                html.push_str(&render_agent_turn(
+                    speaker,
+                    tool_calls,
+                    content,
+                    &highlighter,
+                ));
+            }
+            Section::CourseCorrection { topic, body } => {
+                html.push_str(&render_course_correction(topic, body, &highlighter));
+            }
+            Section::ContinuedSession(meta) => {
+                html.push_str(&render_continued_session(meta));
+            }
+        }
+    }
+
+    // Close
+    html.push_str("</div>\n</body>\n</html>\n");
+
+    html
+}
+
+fn get_session_title(chat_log: &ChatLog) -> String {
+    for section in &chat_log.sections {
+        if let Section::Session(meta) = section {
+            return meta.title.clone();
+        }
+    }
+    "Untitled Session".to_string()
+}
+
+fn render_session_header(meta: &SessionMeta, theme_selector: &str) -> String {
+    let participants: Vec<String> = meta
+        .participants
+        .iter()
+        .map(|p| p.display_name.clone())
+        .collect();
+
+    format!(
+        r#"<div class="header">
+  <h1>Session: {title}</h1>
+</div>
+<div class="meta-bar">
+  <div class="meta">
+    <span>{date}</span>
+    <span class="sep">|</span>
+    <span><code>{branch}</code></span>
+    <span class="sep">|</span>
+    <span>{project}</span>
+    <span class="sep">|</span>
+    <span>{participants}</span>
+  </div>
+  <div class="theme-picker">{theme_selector}</div>
+</div>
+<div class="chat">
+"#,
+        title = html_escape(&meta.title),
+        date = html_escape(&meta.date),
+        branch = html_escape(&meta.branch),
+        project = html_escape(&meta.project),
+        participants = html_escape(&participants.join(", ")),
+        theme_selector = theme_selector,
+    )
+}
+
+fn render_human_turn(speaker: &str, content: &str, highlighter: &Highlighter) -> String {
+    let rendered_content = render_markdown(content, highlighter);
+    format!(
+        r#"<div class="turn human">
+  <div class="bubble">
+    <div class="speaker">{speaker}</div>
+    <div class="content">{content}</div>
+  </div>
+</div>
+"#,
+        speaker = html_escape(speaker),
+        content = rendered_content,
+    )
+}
+
+fn render_agent_turn(
+    speaker: &str,
+    tool_calls: &[ToolCall],
+    content: &str,
+    highlighter: &Highlighter,
+) -> String {
+    let mut html = String::new();
+
+    // Tool calls in a centered bubble
+    if !tool_calls.is_empty() {
+        html.push_str("<div class=\"tool-bubble\">\n");
+        for tc in tool_calls {
+            html.push_str(&format!(
+                "  <div class=\"tool-call\"><span class=\"emoji\">{emoji}</span>{desc}</div>\n",
+                emoji = tc.emoji,
+                desc = html_escape(&tc.description),
+            ));
+        }
+        html.push_str("</div>\n");
+    }
+
+    // Agent message bubble (only if there's content)
+    if !content.trim().is_empty() {
+        let rendered_content = render_markdown(content, highlighter);
+        html.push_str(&format!(
+            r#"<div class="turn agent">
+  <div class="bubble">
+    <div class="speaker">{speaker}</div>
+    <div class="content">{content}</div>
+  </div>
+</div>
+"#,
+            speaker = html_escape(speaker),
+            content = rendered_content,
+        ));
+    }
+
+    html
+}
+
+fn render_course_correction(topic: &str, body: &str, highlighter: &Highlighter) -> String {
+    let rendered_body = render_markdown(body, highlighter);
+    format!(
+        r#"<div class="course-correction">
+  <div class="cc-header">⚠️ COURSE CORRECTION</div>
+  <div class="cc-topic">{topic}</div>
+  <div class="cc-body">{body}</div>
+</div>
+"#,
+        topic = html_escape(topic),
+        body = rendered_body,
+    )
+}
+
+fn render_continued_session(meta: &ContinuedSessionMeta) -> String {
+    format!(
+        r#"<div class="continued">
+  <div class="divider-text">
+    {title}<br>
+    <span class="continued-date">{date}</span>
+  </div>
+</div>
+"#,
+        title = html_escape(&meta.title),
+        date = html_escape(&meta.date),
+    )
+}
+
+/// Render markdown content to HTML, with syntax-highlighted code blocks.
+fn render_markdown(input: &str, highlighter: &Highlighter) -> String {
+    // First, unescape HTML entities that were escaped in the chat format.
+    // Preserve redaction placeholders like &lt;EMAIL&gt; by converting them
+    // to a visible format before markdown processing.
+    let preserved = preserve_redaction_placeholders(input);
+    let unescaped = preserved.replace("&lt;", "<").replace("&gt;", ">");
+
+    let mut options = Options::empty();
+    options.insert(Options::ENABLE_STRIKETHROUGH);
+    options.insert(Options::ENABLE_TABLES);
+
+    let parser = Parser::new_ext(&unescaped, options);
+
+    let mut html_output = String::new();
+    let mut code_block_lang = String::new();
+    let mut in_code_block = false;
+    let mut code_block_content = String::new();
+
+    for event in parser {
+        match event {
+            Event::Start(Tag::CodeBlock(kind)) => {
+                in_code_block = true;
+                code_block_content.clear();
+                code_block_lang = match kind {
+                    CodeBlockKind::Fenced(lang) => lang.to_string(),
+                    CodeBlockKind::Indented => String::new(),
+                };
+            }
+            Event::End(TagEnd::CodeBlock) => {
+                in_code_block = false;
+                if code_block_lang.is_empty() {
+                    // No language specified, render as plain code
+                    html_output.push_str("<pre class=\"code-block\"><code>");
+                    html_output.push_str(&html_escape(&code_block_content));
+                    html_output.push_str("</code></pre>");
+                } else {
+                    let (dark_html, light_html) =
+                        highlighter.highlight(&code_block_content, &code_block_lang);
+                    html_output.push_str(&format!(
+                        r#"<div class="code-block code-dark">{}</div><div class="code-block code-light">{}</div>"#,
+                        dark_html, light_html
+                    ));
+                }
+            }
+            Event::Text(text) => {
+                if in_code_block {
+                    code_block_content.push_str(&text);
+                } else {
+                    html_output.push_str(&text);
+                }
+            }
+            Event::Code(code) => {
+                html_output.push_str("<code>");
+                html_output.push_str(&html_escape(&code));
+                html_output.push_str("</code>");
+            }
+            Event::Start(tag) => {
+                html_output.push_str(&tag_to_html_open(&tag));
+            }
+            Event::End(tag) => {
+                html_output.push_str(&tag_end_to_html(&tag));
+            }
+            Event::SoftBreak => {
+                html_output.push('\n');
+            }
+            Event::HardBreak => {
+                html_output.push_str("<br>");
+            }
+            Event::Html(h) => {
+                html_output.push_str(&h);
+            }
+            _ => {}
+        }
+    }
+
+    html_output
+}
+
+fn tag_to_html_open(tag: &Tag) -> String {
+    match tag {
+        Tag::Paragraph => "<p>".to_string(),
+        Tag::Heading { level, .. } => format!("<h{}>", *level as u8),
+        Tag::BlockQuote(_) => "<blockquote>".to_string(),
+        Tag::List(Some(start)) => format!("<ol start=\"{}\">", start),
+        Tag::List(None) => "<ul>".to_string(),
+        Tag::Item => "<li>".to_string(),
+        Tag::Emphasis => "<em>".to_string(),
+        Tag::Strong => "<strong>".to_string(),
+        Tag::Strikethrough => "<del>".to_string(),
+        Tag::Link { dest_url, title, .. } => {
+            if title.is_empty() {
+                format!("<a href=\"{}\" target=\"_blank\" rel=\"noopener\">", html_escape(dest_url))
+            } else {
+                format!(
+                    "<a href=\"{}\" title=\"{}\" target=\"_blank\" rel=\"noopener\">",
+                    html_escape(dest_url),
+                    html_escape(title)
+                )
+            }
+        }
+        Tag::Table(_) => "<table>".to_string(),
+        Tag::TableHead => "<thead><tr>".to_string(),
+        Tag::TableRow => "<tr>".to_string(),
+        Tag::TableCell => "<td>".to_string(),
+        Tag::CodeBlock(_) => String::new(), // handled separately
+        _ => String::new(),
+    }
+}
+
+fn tag_end_to_html(tag: &TagEnd) -> String {
+    match tag {
+        TagEnd::Paragraph => "</p>".to_string(),
+        TagEnd::Heading(level) => format!("</h{}>", *level as u8),
+        TagEnd::BlockQuote(_) => "</blockquote>".to_string(),
+        TagEnd::List(true) => "</ol>".to_string(),
+        TagEnd::List(false) => "</ul>".to_string(),
+        TagEnd::Item => "</li>".to_string(),
+        TagEnd::Emphasis => "</em>".to_string(),
+        TagEnd::Strong => "</strong>".to_string(),
+        TagEnd::Strikethrough => "</del>".to_string(),
+        TagEnd::Link => "</a>".to_string(),
+        TagEnd::Table => "</table>".to_string(),
+        TagEnd::TableHead => "</tr></thead>".to_string(),
+        TagEnd::TableRow => "</tr>".to_string(),
+        TagEnd::TableCell => "</td>".to_string(),
+        TagEnd::CodeBlock => String::new(),
+        _ => String::new(),
+    }
+}
+
+fn html_escape(s: &str) -> String {
+    s.replace('&', "&amp;")
+        .replace('<', "&lt;")
+        .replace('>', "&gt;")
+        .replace('"', "&quot;")
+}
+
+/// Preserve redaction placeholders like &lt;EMAIL&gt;, &lt;ACCOUNT_ID&gt;, etc.
+/// These are all-caps words wrapped in escaped angle brackets. We convert them
+/// to a safe representation that survives markdown processing, then the browser
+/// displays them as visible text.
+fn preserve_redaction_placeholders(input: &str) -> String {
+    let mut result = input.to_string();
+    let mut search_from = 0;
+
+    loop {
+        let Some(start) = result[search_from..].find("&lt;") else {
+            break;
+        };
+        let abs_start = search_from + start;
+        let after_open = abs_start + 4; // len of "&lt;"
+
+        let Some(end) = result[after_open..].find("&gt;") else {
+            search_from = after_open;
+            continue;
+        };
+        let abs_end = after_open + end;
+        let placeholder = &result[after_open..abs_end];
+
+        // Only preserve if it looks like a redaction placeholder (ALL_CAPS, underscores)
+        if !placeholder.is_empty()
+            && placeholder
+                .chars()
+                .all(|c| c.is_ascii_uppercase() || c == '_')
+        {
+            let replacement = format!("‹{}›", placeholder);
+            let replace_end = abs_end + 4; // len of "&gt;"
+            result.replace_range(abs_start..replace_end, &replacement);
+            search_from = abs_start + replacement.len();
+        } else {
+            search_from = after_open;
+        }
+    }
+
+    result
+}
+
+const BASE_CSS: &str = r#"
+* { margin: 0; padding: 0; box-sizing: border-box; }
+html { font-size: 16px; }
+body {
+    background-color: var(--body-bg);
+    background-image: var(--body-bg-image);
+    background-size: var(--body-bg-size);
+    background-position: var(--body-bg-position);
+    color: var(--text-color);
+    font-family: -apple-system, BlinkMacSystemFont, 'Segoe UI', Roboto, sans-serif;
+    font-size: 1rem;
+    line-height: 1.5;
+    padding: 0;
+}
+
+/* Header */
+.header {
+    background: var(--header-bg);
+    padding: 1.25rem 2.5rem 0.5rem;
+    text-align: center;
+}
+.header h1 {
+    color: var(--header-title-color);
+    font-size: 1.3rem;
+    font-weight: 600;
+    margin-bottom: 0.5rem;
+}
+
+/* Sticky meta bar */
+.meta-bar {
+    background: var(--meta-bar-bg);
+    border-bottom: var(--meta-bar-border);
+    padding: 0.5rem 2.5rem;
+    text-align: center;
+    position: sticky;
+    top: 0;
+    z-index: 100;
+    box-shadow: var(--meta-bar-shadow);
+    display: flex;
+    align-items: center;
+    justify-content: center;
+    gap: 1rem;
+}
+.meta-bar .meta {
+    color: var(--meta-text-color);
+    font-size: 1rem;
+}
+.meta-bar .meta span { margin: 0 0.5rem; }
+.meta-bar .meta .sep { opacity: 0.5; }
+.meta-bar .meta code {
+    background: var(--meta-code-bg);
+    padding: 0.125rem 0.375rem;
+    border-radius: 0.1875rem;
+    color: var(--meta-code-color);
+    font-size: 0.9rem;
+}
+
+/* Theme picker */
+.theme-picker {
+    position: absolute;
+    right: 1.5rem;
+    top: 50%;
+    transform: translateY(-50%);
+}
+.theme-picker select {
+    background: var(--select-bg);
+    color: var(--select-color);
+    border: var(--select-border);
+    border-radius: 0.25rem;
+    padding: 0.25rem 0.5rem;
+    font-size: 0.8rem;
+    cursor: pointer;
+    outline: none;
+}
+
+/* Chat area */
+.chat {
+    max-width: 56rem;
+    margin: 0 auto;
+    padding: 1.5rem 1.25rem;
+    background: var(--chat-bg);
+    min-height: 100vh;
+    box-shadow: var(--chat-shadow);
+}
+
+/* Turn layout */
+.turn {
+    display: flex;
+    margin-bottom: 1rem;
+}
+.turn.human { justify-content: flex-end; }
+.turn.agent { justify-content: flex-start; }
+
+/* Bubbles */
+.bubble {
+    max-width: 65%;
+    padding: 0.625rem 0.875rem;
+    border-radius: 1.125rem;
+    position: relative;
+    word-wrap: break-word;
+    overflow-wrap: break-word;
+}
+.turn.human .bubble {
+    background: var(--human-bubble-bg);
+    color: var(--human-bubble-color);
+    border-bottom-right-radius: 0.25rem;
+}
+.turn.agent .bubble {
+    background: var(--agent-bubble-bg);
+    color: var(--agent-bubble-color);
+    border-bottom-left-radius: 0.25rem;
+    border: var(--agent-bubble-border);
+}
+
+/* Speaker names */
+.speaker {
+    font-size: 1.125rem;
+    font-weight: 800;
+    margin-bottom: 0.375rem;
+    letter-spacing: 0.02em;
+}
+.turn.human .speaker { color: var(--human-speaker-color); }
+.turn.agent .speaker { color: var(--agent-speaker-color); }
+
+/* Content inside bubbles */
+.content p { margin-bottom: 0.5em; }
+.content p:last-child { margin-bottom: 0; }
+.content ul, .content ol { margin: 0.5em 0; padding-left: 1.5em; }
+.content li { margin-bottom: 0.25em; }
+.content a { color: inherit; text-decoration: underline; }
+.content table { border-collapse: collapse; margin: 0.5em 0; }
+.content td, .content th { border: 0.0625rem solid currentColor; padding: 0.25em 0.5em; opacity: 0.8; }
+
+/* Inline code */
+.content code {
+    background: var(--code-bg);
+    padding: 0.125rem 0.3125rem;
+    border-radius: 0.1875rem;
+    font-family: 'Consolas', 'Monaco', 'Courier New', monospace;
+    font-size: 0.85em;
+}
+.turn.human .content code {
+    background: var(--human-code-bg);
+}
+
+/* Code blocks */
+.code-block {
+    border-radius: 0.25rem;
+    padding: 0.625rem 0.75rem;
+    margin: 0.5rem 0;
+    overflow-x: auto;
+    font-family: 'Consolas', 'Monaco', 'Courier New', monospace;
+    font-size: 0.85em;
+    line-height: 1.4;
+}
+.code-block pre {
+    margin: 0;
+    background: transparent;
+    border: none;
+    padding: 0;
+}
+pre.code-block {
+    background: var(--code-bg);
+    border: var(--code-border);
+    color: var(--code-text-color);
+}
+
+/* Theme-aware syntax highlighting visibility */
+.code-dark { display: block; }
+.code-light { display: none; }
+[data-theme="daylight"] .code-dark { display: none; }
+[data-theme="daylight"] .code-light { display: block; }
+
+/* Tool calls */
+.tool-bubble {
+    max-width: 80%;
+    margin: 0.75rem auto;
+    background: var(--tool-bubble-bg);
+    border: var(--tool-bubble-border);
+    border-radius: 0.75rem;
+    padding: 0.5rem 0.875rem;
+    text-align: center;
+}
+.tool-call {
+    color: var(--tool-text-color);
+    font-size: 0.85rem;
+    padding: 0.125rem 0;
+}
+.tool-call .emoji { margin-right: 0.375rem; }
+.tool-call code {
+    background: var(--tool-code-bg);
+    padding: 0.125rem 0.3125rem;
+    border-radius: 0.1875rem;
+    font-family: 'Consolas', 'Monaco', 'Courier New', monospace;
+    font-size: 0.85em;
+}
+
+/* Course correction */
+.course-correction {
+    margin: 1.5rem 0;
+    background: var(--cc-bg);
+    border: var(--cc-border);
+    border-left: var(--cc-left-border);
+    border-radius: 0.375rem;
+    padding: 1rem 1.25rem;
+}
+.course-correction .cc-header {
+    color: var(--cc-header-color);
+    font-weight: 700;
+    font-size: 0.9rem;
+    margin-bottom: 0.5rem;
+}
+.course-correction .cc-topic {
+    color: var(--cc-topic-color);
+    font-weight: 600;
+    font-size: 1rem;
+    margin-bottom: 0.75rem;
+}
+.course-correction .cc-body {
+    color: var(--cc-body-color);
+    font-size: 0.9rem;
+    line-height: 1.6;
+}
+.course-correction .cc-body p { margin-bottom: 0.5em; }
+.course-correction .cc-body p:last-child { margin-bottom: 0; }
+.course-correction .cc-body code {
+    background: var(--cc-code-bg);
+    padding: 0.125rem 0.3125rem;
+    border-radius: 0.1875rem;
+    font-family: 'Consolas', 'Monaco', 'Courier New', monospace;
+    font-size: 0.85em;
+}
+
+/* Continued session divider */
+.continued {
+    display: flex;
+    align-items: center;
+    margin: 2rem 0;
+    color: var(--continued-color);
+    font-size: 0.85rem;
+    font-weight: 600;
+}
+.continued::before, .continued::after {
+    content: '';
+    flex: 1;
+    height: 0.0625rem;
+    background: var(--continued-line);
+}
+.continued .divider-text {
+    padding: 0 1rem;
+    text-align: center;
+}
+.continued .continued-date {
+    font-weight: 400;
+}
+
+/* Responsive */
+@media (max-width: 48rem) {
+    .header { padding: 1rem 1.25rem 0.5rem; }
+    .meta-bar { flex-direction: column; padding: 0.5rem 1.25rem; }
+    .meta-bar .meta span { display: block; margin: 0.25rem 0; }
+    .meta-bar .meta .sep { display: none; }
+    .theme-picker { position: static; transform: none; margin-top: 0.5rem; }
+    .bubble { max-width: 80%; }
+    .tool-bubble { max-width: 90%; }
+}
+@media (max-width: 30rem) {
+    .bubble { max-width: 90%; }
+    .tool-bubble { max-width: 95%; }
+    .chat { padding: 1rem 0.75rem; }
+}
+"#;

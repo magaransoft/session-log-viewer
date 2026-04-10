@@ -1,0 +1,9 @@
+[package]
+name = "view-session"
+version = "0.1.0"
+edition = "2024"
+
+[dependencies]
+pulldown-cmark = "0.12"
+syntect = "5"
+open = "5"
