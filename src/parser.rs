@@ -88,8 +88,11 @@ fn parse_delimited_block(
     start: usize,
     participants: &mut Vec<Participant>,
 ) -> Result<(Section, usize), String> {
-    // We're at the opening ====...==== line. Peek at the next line to determine block type.
-    let next_i = start + 1;
+    // We're at the opening ====...==== line. Peek at the next non-blank line to determine block type.
+    let mut next_i = start + 1;
+    while next_i < lines.len() && lines[next_i].trim().is_empty() {
+        next_i += 1;
+    }
     if next_i >= lines.len() {
         return Err("Unexpected end of file after delimiter".to_string());
     }
@@ -98,12 +101,12 @@ fn parse_delimited_block(
 
     // Session block: "# Session: <title>"
     if let Some(title) = next_line.strip_prefix("# Session: ") {
-        return parse_session_block(lines, start, title.trim(), participants);
+        return parse_session_block(lines, next_i, title.trim(), participants);
     }
 
     // Long continued session: "# Continued session: <title>"
     if let Some(title) = next_line.strip_prefix("# Continued session: ") {
-        return parse_long_continued_session(lines, start, title.trim(), participants);
+        return parse_long_continued_session(lines, next_i, title.trim(), participants);
     }
 
     // Centered content — could be course correction or short continued session
@@ -111,6 +114,11 @@ fn parse_delimited_block(
 
     if trimmed == "COURSE CORRECTION:" {
         return parse_course_correction(lines, start);
+    }
+
+    // Also handle "COURSE CORRECTION: <topic>" on a single line
+    if let Some(topic) = trimmed.strip_prefix("COURSE CORRECTION: ") {
+        return parse_course_correction_single_line(lines, start, topic.trim());
     }
 
     if let Some(title) = trimmed.strip_prefix("Continued session: ") {
@@ -126,14 +134,13 @@ fn parse_delimited_block(
 
 fn parse_session_block(
     lines: &[&str],
-    start: usize,
+    title_line: usize,
     title: &str,
     participants: &mut Vec<Participant>,
 ) -> Result<(Section, usize), String> {
-    // start is the opening ====
-    // start+1 is "# Session: <title>"
+    // title_line is the "# Session: <title>" line
     // Then metadata lines until closing ====
-    let mut i = start + 2;
+    let mut i = title_line + 1;
     let mut date = String::new();
     let mut branch = String::new();
     let mut project = String::new();
@@ -188,11 +195,11 @@ fn parse_participants(input: &str) -> Vec<Participant> {
 
 fn parse_long_continued_session(
     lines: &[&str],
-    start: usize,
+    title_line: usize,
     title: &str,
     participants: &mut Vec<Participant>,
 ) -> Result<(Section, usize), String> {
-    let mut i = start + 2;
+    let mut i = title_line + 1;
     let mut date = String::new();
     let mut branch = None;
     let mut project = None;
@@ -303,6 +310,51 @@ fn parse_course_correction(
     }
 
     Ok((Section::CourseCorrection { topic, body }, i))
+}
+
+fn parse_course_correction_single_line(
+    lines: &[&str],
+    start: usize,
+    topic: &str,
+) -> Result<(Section, usize), String> {
+    // start: opening ====
+    // start+1: centered "COURSE CORRECTION: <topic>" (single line)
+    // start+2: middle ==== (or body starts directly if only 2 delimiters)
+    let mut i = start + 2;
+
+    // Skip middle delimiter if present
+    if i < lines.len() && lines[i] == DELIM_70 {
+        i += 1;
+    }
+
+    // Skip blank lines before body
+    while i < lines.len() && lines[i].trim().is_empty() {
+        i += 1;
+    }
+
+    // Collect body until closing delimiter
+    let mut body_lines = Vec::new();
+    while i < lines.len() && lines[i] != DELIM_70 {
+        body_lines.push(lines[i]);
+        i += 1;
+    }
+
+    // Remove trailing blank lines from body
+    while body_lines.last().is_some_and(|l| l.trim().is_empty()) {
+        body_lines.pop();
+    }
+
+    let body = body_lines.join("\n");
+
+    // Skip closing delimiter
+    if i < lines.len() && lines[i] == DELIM_70 {
+        i += 1;
+    }
+
+    Ok((Section::CourseCorrection {
+        topic: topic.to_string(),
+        body,
+    }, i))
 }
 
 fn try_parse_human_header(line: &str, participants: &[Participant]) -> Option<String> {
