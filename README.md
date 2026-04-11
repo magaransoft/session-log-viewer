@@ -47,16 +47,34 @@ cargo install --path .
 view-session path/to/session.chat.md
 ```
 
+## Themes
+
+Two built-in themes with a dropdown switcher:
+
+- **Midnight** — dark theme inspired by Discord, with a diagonal checkerboard texture background
+- **Daylight** — light theme inspired by Charamel, with warm caramel tones and a linen grid texture
+
 ## Project structure
 
 ```
 session-log-viewer/
+  .github/workflows/     # CI configuration
   specification/          # Magaran format specs (versioned)
     ABOUT.md              # Format purpose and design goals
     current-version.md    # Symlink to latest spec
     magaran-v0.1.0.md     # v0.1.0 specification
-  src/                    # Rust source code
-  tests/                  # Test fixtures and integration tests
+  src/
+    ast.rs                # Data structures (ChatLog, Section, ToolCall, etc.)
+    parser.rs             # Line-by-line state machine parser
+    renderer.rs           # AST → self-contained HTML with embedded CSS/JS
+    highlight.rs          # Syntax highlighting via syntect
+    themes.rs             # Theme definitions (CSS custom properties)
+    lib.rs                # Library crate root
+    main.rs               # CLI entry point
+  tests/
+    fixtures/             # Real .chat.md files for integration testing
+    parser_fixtures.rs    # Parser integration tests
+  theme-samples/          # Static HTML mockups for visual reference
 ```
 
 ## License

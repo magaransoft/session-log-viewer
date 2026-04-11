@@ -1,0 +1,178 @@
+//! Integration tests that verify the parser can successfully parse all fixture files.
+//!
+//! Each test loads a real `.chat.md` file from `tests/fixtures/` and asserts that
+//! the parser produces a valid AST with expected structural properties.
+
+use std::fs;
+use std::path::Path;
+
+use view_session::ast::Section;
+use view_session::parser;
+
+fn parse_fixture(name: &str) -> view_session::ast::ChatLog {
+    let path = Path::new("tests/fixtures").join(name);
+    let content = fs::read_to_string(&path)
+        .unwrap_or_else(|e| panic!("Failed to read fixture {}: {}", name, e));
+    parser::parse(&content)
+        .unwrap_or_else(|e| panic!("Failed to parse fixture {}: {}", name, e))
+}
+
+fn count_sections(log: &view_session::ast::ChatLog) -> (usize, usize, usize, usize) {
+    let mut human = 0;
+    let mut agent = 0;
+    let mut corrections = 0;
+    let mut continued = 0;
+    for s in &log.sections {
+        match s {
+            Section::Session(_) => {}
+            Section::HumanTurn { .. } => human += 1,
+            Section::AgentTurn { .. } => agent += 1,
+            Section::CourseCorrection { .. } => corrections += 1,
+            Section::ContinuedSession(_) => continued += 1,
+        }
+    }
+    (human, agent, corrections, continued)
+}
+
+// ── Home sandbox fixtures ──────────────────────────────────────────
+
+#[test]
+fn parses_initial_sandbox_setup() {
+    let log = parse_fixture("1-initial-sandbox-setup.chat.md");
+    assert_eq!(log.version, "0.1.0");
+    let (human, agent, _, _) = count_sections(&log);
+    assert!(human > 0, "should have human turns");
+    assert!(agent > 0, "should have agent turns");
+}
+
+#[test]
+fn parses_kitty_terminal_and_serena_setup() {
+    let log = parse_fixture("2-kitty-terminal-and-serena-mcp-setup.chat.md");
+    assert_eq!(log.version, "0.1.0");
+    let (human, agent, _, _) = count_sections(&log);
+    assert!(human > 0);
+    assert!(agent > 0);
+}
+
+#[test]
+fn parses_serena_on_demand_and_new_project_docs() {
+    let log = parse_fixture("3-serena-on-demand-and-new-project-docs.chat.md");
+    assert_eq!(log.version, "0.1.0");
+}
+
+#[test]
+fn parses_replace_gnome_keyring_with_keepassxc() {
+    let log = parse_fixture("9-replace-gnome-keyring-with-keepassxc.chat.md");
+    assert_eq!(log.version, "0.1.0");
+    let (_, _, corrections, _) = count_sections(&log);
+    assert!(corrections > 0, "this session has course corrections");
+}
+
+#[test]
+fn parses_reduce_keepassxc_prompts_in_tests() {
+    let log = parse_fixture("11-reduce-keepassxc-prompts-in-tests.chat.md");
+    assert_eq!(log.version, "0.1.0");
+}
+
+#[test]
+fn parses_replace_sbt_credentials_with_keepassxc() {
+    let log = parse_fixture("13-replace-sbt-credentials-with-keepassxc.chat.md");
+    assert_eq!(log.version, "0.1.0");
+}
+
+#[test]
+fn parses_consolidate_memory_and_document_checkpoints() {
+    let log = parse_fixture("17-consolidate-memory-and-document-checkpoints.chat.md");
+    assert_eq!(log.version, "0.1.0");
+    let (_, _, corrections, _) = count_sections(&log);
+    assert!(corrections > 0, "this session has course corrections");
+}
+
+// ── Other project fixtures ─────────────────────────────────────────
+
+#[test]
+fn parses_orion_add_new_pkgs_root() {
+    let log = parse_fixture("Add-new-pkgs-root.chat.md");
+    assert_eq!(log.version, "0.1.0");
+}
+
+#[test]
+fn parses_phoenix_setting_up_review_apps_with_cdk() {
+    let log = parse_fixture("86-setting-up-review-apps-with-aws-cdk.chat.md");
+    assert_eq!(log.version, "0.1.0");
+    let (human, agent, _, _) = count_sections(&log);
+    assert!(human > 0);
+    assert!(agent > 0);
+}
+
+#[test]
+fn parses_rooster_migrate_to_circe_architecture() {
+    let log = parse_fixture("40-migrate-to-circe-architecture.chat.md");
+    assert_eq!(log.version, "0.1.0");
+}
+
+#[test]
+fn parses_rooster_finish_migration_to_helidon_nima() {
+    let log = parse_fixture("45-finish-migration-to-helidon-nima-and-graalvm.chat.md");
+    assert_eq!(log.version, "0.1.0");
+}
+
+// ── Cross-cutting structural assertions ────────────────────────────
+
+#[test]
+fn all_fixtures_have_session_metadata() {
+    let fixtures_dir = Path::new("tests/fixtures");
+    for entry in fs::read_dir(fixtures_dir).expect("fixtures dir should exist") {
+        let entry = entry.unwrap();
+        let name = entry.file_name().into_string().unwrap();
+        if !name.ends_with(".chat.md") {
+            continue;
+        }
+        let log = parse_fixture(&name);
+        let has_session = log.sections.iter().any(|s| matches!(s, Section::Session(_)));
+        assert!(has_session, "{} should have a Session section", name);
+    }
+}
+
+#[test]
+fn all_fixtures_have_at_least_one_turn() {
+    let fixtures_dir = Path::new("tests/fixtures");
+    for entry in fs::read_dir(fixtures_dir).expect("fixtures dir should exist") {
+        let entry = entry.unwrap();
+        let name = entry.file_name().into_string().unwrap();
+        if !name.ends_with(".chat.md") {
+            continue;
+        }
+        let log = parse_fixture(&name);
+        let (human, agent, _, _) = count_sections(&log);
+        assert!(
+            human + agent > 0,
+            "{} should have at least one turn",
+            name
+        );
+    }
+}
+
+#[test]
+fn session_metadata_has_required_fields() {
+    let fixtures_dir = Path::new("tests/fixtures");
+    for entry in fs::read_dir(fixtures_dir).expect("fixtures dir should exist") {
+        let entry = entry.unwrap();
+        let name = entry.file_name().into_string().unwrap();
+        if !name.ends_with(".chat.md") {
+            continue;
+        }
+        let log = parse_fixture(&name);
+        for section in &log.sections {
+            if let Section::Session(meta) = section {
+                assert!(!meta.title.is_empty(), "{}: title should not be empty", name);
+                assert!(!meta.date.is_empty(), "{}: date should not be empty", name);
+                assert!(
+                    !meta.participants.is_empty(),
+                    "{}: participants should not be empty",
+                    name
+                );
+            }
+        }
+    }
+}
