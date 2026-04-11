@@ -37,6 +37,14 @@ pub fn parse(input: &str) -> Result<ChatLog, String> {
     let mut participants: Vec<Participant> = Vec::new();
     let mut i = 1;
 
+    // Skip blank lines after version identifier, then require a session block delimiter
+    while i < lines.len() && lines[i].trim().is_empty() {
+        i += 1;
+    }
+    if i >= lines.len() || lines[i] != DELIM_70 {
+        return Err("Expected session block immediately after version identifier.".to_string());
+    }
+
     while i < lines.len() {
         let line = lines[i];
 
