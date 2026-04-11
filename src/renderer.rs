@@ -28,7 +28,7 @@ pub fn render(chat_log: &ChatLog) -> String {
 <head>
 <meta charset="UTF-8">
 <meta name="viewport" content="width=device-width, initial-scale=1.0">
-<title>Session: {title}</title>
+<title>Session: {escaped_title}</title>
 <style>
 {theme_css}
 {base_css}
@@ -36,7 +36,7 @@ pub fn render(chat_log: &ChatLog) -> String {
 </head>
 <body>
 "#,
-        title = get_session_title(chat_log),
+        escaped_title = html_escape(&get_session_title(chat_log)),
         theme_css = theme_css,
         base_css = BASE_CSS,
     ));
@@ -235,6 +235,7 @@ fn render_markdown(input: &str, highlighter: &Highlighter) -> String {
     let mut code_block_lang = String::new();
     let mut in_code_block = false;
     let mut code_block_content = String::new();
+    let mut in_table_head = false;
 
     for event in parser {
         match event {
@@ -266,7 +267,7 @@ fn render_markdown(input: &str, highlighter: &Highlighter) -> String {
                 if in_code_block {
                     code_block_content.push_str(&text);
                 } else {
-                    html_output.push_str(&text);
+                    html_output.push_str(&html_escape(&text));
                 }
             }
             Event::Code(code) => {
@@ -274,11 +275,17 @@ fn render_markdown(input: &str, highlighter: &Highlighter) -> String {
                 html_output.push_str(&html_escape(&code));
                 html_output.push_str("</code>");
             }
-            Event::Start(tag) => {
-                html_output.push_str(&tag_to_html_open(&tag));
+            Event::Start(ref tag) => {
+                if matches!(tag, Tag::TableHead) {
+                    in_table_head = true;
+                }
+                html_output.push_str(&tag_to_html_open(tag, in_table_head));
             }
-            Event::End(tag) => {
-                html_output.push_str(&tag_end_to_html(&tag));
+            Event::End(ref tag) => {
+                html_output.push_str(&tag_end_to_html(tag, in_table_head));
+                if matches!(tag, TagEnd::TableHead) {
+                    in_table_head = false;
+                }
             }
             Event::SoftBreak => {
                 html_output.push('\n');
@@ -287,7 +294,7 @@ fn render_markdown(input: &str, highlighter: &Highlighter) -> String {
                 html_output.push_str("<br>");
             }
             Event::Html(h) => {
-                html_output.push_str(&h);
+                html_output.push_str(&html_escape(&h));
             }
             _ => {}
         }
@@ -297,7 +304,7 @@ fn render_markdown(input: &str, highlighter: &Highlighter) -> String {
 }
 
 /// Maps a pulldown-cmark opening tag to its HTML equivalent.
-fn tag_to_html_open(tag: &Tag) -> String {
+fn tag_to_html_open(tag: &Tag, in_table_head: bool) -> String {
     match tag {
         Tag::Paragraph => "<p>".to_string(),
         Tag::Heading { level, .. } => format!("<h{}>", *level as u8),
@@ -309,27 +316,30 @@ fn tag_to_html_open(tag: &Tag) -> String {
         Tag::Strong => "<strong>".to_string(),
         Tag::Strikethrough => "<del>".to_string(),
         Tag::Link { dest_url, title, .. } => {
+            let safe_url = sanitize_url(dest_url);
             if title.is_empty() {
-                format!("<a href=\"{}\" target=\"_blank\" rel=\"noopener\">", html_escape(dest_url))
+                format!("<a href=\"{}\" target=\"_blank\" rel=\"noopener\">", html_escape(&safe_url))
             } else {
                 format!(
                     "<a href=\"{}\" title=\"{}\" target=\"_blank\" rel=\"noopener\">",
-                    html_escape(dest_url),
+                    html_escape(&safe_url),
                     html_escape(title)
                 )
             }
         }
         Tag::Table(_) => "<table>".to_string(),
-        Tag::TableHead => "<thead><tr>".to_string(),
+        Tag::TableHead => "<thead>".to_string(),
         Tag::TableRow => "<tr>".to_string(),
-        Tag::TableCell => "<td>".to_string(),
+        Tag::TableCell => {
+            if in_table_head { "<th>".to_string() } else { "<td>".to_string() }
+        }
         Tag::CodeBlock(_) => String::new(), // handled separately
         _ => String::new(),
     }
 }
 
 /// Maps a pulldown-cmark closing tag to its HTML equivalent.
-fn tag_end_to_html(tag: &TagEnd) -> String {
+fn tag_end_to_html(tag: &TagEnd, in_table_head: bool) -> String {
     match tag {
         TagEnd::Paragraph => "</p>".to_string(),
         TagEnd::Heading(level) => format!("</h{}>", *level as u8),
@@ -342,12 +352,32 @@ fn tag_end_to_html(tag: &TagEnd) -> String {
         TagEnd::Strikethrough => "</del>".to_string(),
         TagEnd::Link => "</a>".to_string(),
         TagEnd::Table => "</table>".to_string(),
-        TagEnd::TableHead => "</tr></thead>".to_string(),
+        TagEnd::TableHead => "</thead>".to_string(),
         TagEnd::TableRow => "</tr>".to_string(),
-        TagEnd::TableCell => "</td>".to_string(),
+        TagEnd::TableCell => {
+            if in_table_head { "</th>".to_string() } else { "</td>".to_string() }
+        }
         TagEnd::CodeBlock => String::new(),
         _ => String::new(),
     }
+}
+
+/// Strips dangerous URL schemes, allowing only http, https, mailto, and relative URLs.
+fn sanitize_url(url: &str) -> String {
+    let trimmed = url.trim();
+    if trimmed.is_empty() || trimmed.starts_with('/') || trimmed.starts_with('#') {
+        return trimmed.to_string();
+    }
+    if let Some(scheme_end) = trimmed.find(':') {
+        let scheme = &trimmed[..scheme_end].to_ascii_lowercase();
+        if scheme == "http" || scheme == "https" || scheme == "mailto" {
+            return trimmed.to_string();
+        }
+        // Unknown or dangerous scheme — strip it
+        return String::new();
+    }
+    // No scheme (relative URL) — safe
+    trimmed.to_string()
 }
 
 fn html_escape(s: &str) -> String {

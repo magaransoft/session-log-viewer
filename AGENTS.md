@@ -55,7 +55,7 @@ Integration tests live in `tests/parser_fixtures.rs` and run against real `.chat
 - **Tests are mandatory** — every parser feature must have corresponding test cases that validate against the spec. Include edge cases for escaping, literal blocks, and structural collisions.
 - **Spec is the source of truth** — if the code and the spec disagree, the spec wins. Update the code, not the spec (unless the spec has a bug, in which case discuss with the user first).
 - **Backwards compatibility** — the parser should handle all supported format versions. When a new spec version is added, older versions must still parse correctly.
-- **Static linking** — the release binary must be statically linked for portability. No runtime dependencies.
+- **Static linking** — release binaries should be statically linked for portability. CI configuration for this is pending.
 - **No intermediate files** — the tool writes only a temp file for the browser. No other output files unless explicitly requested via CLI flags.
 
 ## Branch and Release Workflow

@@ -145,6 +145,10 @@ pub fn all_themes() -> Vec<Theme> {
 pub fn generate_theme_css(themes: &[Theme]) -> String {
     let mut css = String::new();
 
+    if themes.is_empty() {
+        return css;
+    }
+
     // Default theme (first one)
     css.push_str(&format!(":root {{\n{}\n}}\n\n", themes[0].css_vars));
 
