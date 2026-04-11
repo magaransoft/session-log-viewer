@@ -76,9 +76,9 @@ Every PR that touches renderer, theme, or CSS code must include updated theme sc
 2. Screenshot each theme with headless Chrome at 1280x900:
    ```bash
    html_file=$(ls -t /tmp/view-session-*.html | head -1)
-   google-chrome --headless=new --disable-gpu --screenshot=theme-demos/midnight.png --window-size=1280,900 "$html_file"
+   google-chrome --headless=new --disable-gpu --password-store=basic --screenshot=theme-demos/midnight.png --window-size=1280,900 "$html_file"
    sed 's/data-theme="midnight"/data-theme="<theme-slug>"/' "$html_file" > /tmp/view-session-<theme-slug>.html
-   google-chrome --headless=new --disable-gpu --screenshot=theme-demos/<theme-slug>.png --window-size=1280,900 /tmp/view-session-<theme-slug>.html
+   google-chrome --headless=new --disable-gpu --password-store=basic --screenshot=theme-demos/<theme-slug>.png --window-size=1280,900 /tmp/view-session-<theme-slug>.html
    ```
 3. Commit the updated PNGs in `theme-demos/`. Only the latest version of each screenshot is kept — old versions are overwritten.
 
