@@ -164,6 +164,24 @@ pub fn generate_theme_css(themes: &[Theme]) -> String {
     css
 }
 
+/// Generates CSS rules that toggle syntax highlighting variants (dark/light)
+/// based on each theme's category. Dark themes show `.code-dark`, light themes
+/// show `.code-light`.
+pub fn generate_syntax_highlight_css(themes: &[Theme]) -> String {
+    let mut css = String::new();
+    for theme in themes {
+        if theme.category == "Light" {
+            let slug = theme.name.to_lowercase().replace(' ', "-");
+            css.push_str(&format!(
+                "[data-theme=\"{}\"] .code-dark {{ display: none; }}\n\
+                 [data-theme=\"{}\"] .code-light {{ display: block; }}\n",
+                slug, slug
+            ));
+        }
+    }
+    css
+}
+
 /// Generate the theme selector HTML (dropdown).
 /// Generates the HTML `<select>` dropdown for the theme picker, with options
 /// grouped by category.

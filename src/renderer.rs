@@ -16,6 +16,7 @@ use crate::themes;
 pub fn render(chat_log: &ChatLog) -> String {
     let all_themes = themes::all_themes();
     let theme_css = themes::generate_theme_css(&all_themes);
+    let syntax_css = themes::generate_syntax_highlight_css(&all_themes);
     let theme_selector = themes::generate_theme_selector_html(&all_themes);
     let highlighter = Highlighter::new();
     let default_theme_slug = all_themes
@@ -36,6 +37,7 @@ pub fn render(chat_log: &ChatLog) -> String {
 <style>
 {theme_css}
 {base_css}
+{syntax_css}
 </style>
 </head>
 <body>
@@ -44,6 +46,7 @@ pub fn render(chat_log: &ChatLog) -> String {
         escaped_title = html_escape(&get_session_title(chat_log)),
         theme_css = theme_css,
         base_css = BASE_CSS,
+        syntax_css = syntax_css,
     ));
 
     // Render sections
@@ -324,10 +327,10 @@ fn tag_to_html_open(tag: &Tag, in_table_head: bool) -> String {
         Tag::Link { dest_url, title, .. } => {
             let safe_url = sanitize_url(dest_url);
             if title.is_empty() {
-                format!("<a href=\"{}\" target=\"_blank\" rel=\"noopener\">", html_escape(&safe_url))
+                format!("<a href=\"{}\" target=\"_blank\" rel=\"noopener noreferrer\">", html_escape(&safe_url))
             } else {
                 format!(
-                    "<a href=\"{}\" title=\"{}\" target=\"_blank\" rel=\"noopener\">",
+                    "<a href=\"{}\" title=\"{}\" target=\"_blank\" rel=\"noopener noreferrer\">",
                     html_escape(&safe_url),
                     html_escape(title)
                 )
@@ -607,10 +610,10 @@ pre.code-block {
 }
 
 /* Theme-aware syntax highlighting visibility */
+/* Default: dark themes show dark syntax, hide light syntax.
+   Light themes override this via generated CSS from theme categories. */
 .code-dark { display: block; }
 .code-light { display: none; }
-[data-theme="daylight"] .code-dark { display: none; }
-[data-theme="daylight"] .code-light { display: block; }
 
 /* Tool calls */
 .tool-bubble {
