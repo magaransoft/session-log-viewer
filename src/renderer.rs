@@ -157,7 +157,7 @@ fn render_agent_turn(
         for tc in tool_calls {
             html.push_str(&format!(
                 "  <div class=\"tool-call\"><span class=\"emoji\">{emoji}</span>{desc}</div>\n",
-                emoji = tc.emoji,
+                emoji = html_escape(&tc.emoji),
                 desc = html_escape(&tc.description),
             ));
         }

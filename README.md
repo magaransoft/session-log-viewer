@@ -34,7 +34,7 @@ chmod +x ~/.local/bin/view-session
 
 ### From source
 
-Requires [Rust](https://www.rust-lang.org/tools/install) (1.70+):
+Requires [Rust](https://www.rust-lang.org/tools/install) (1.94+):
 
 ```bash
 cargo install --path .

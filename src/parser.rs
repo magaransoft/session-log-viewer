@@ -460,39 +460,22 @@ fn collect_agent_turn_content(
 
 /// Attempts to parse a line as a tool call (`> <emoji> <description>`).
 ///
-/// Handles multi-codepoint emojis including variation selectors and ZWJ sequences.
+/// Splits on the first space after `> ` to separate the emoji from the
+/// description. This handles all emoji types: simple, variation selectors,
+/// ZWJ sequences, skin-tone modifiers, and flag (regional indicator) emojis.
 fn try_parse_tool_call(line: &str) -> Option<ToolCall> {
     let rest = line.strip_prefix("> ")?;
-    let mut chars = rest.chars();
-    let first_char = chars.next()?;
+    let space_pos = rest.find(' ')?;
+    let emoji = &rest[..space_pos];
+    let description = &rest[space_pos + 1..];
 
-    let mut emoji = String::new();
-    emoji.push(first_char);
-
-    let rest_str: String = chars.collect();
-    let mut remaining = rest_str.as_str();
-
-    // Consume variation selectors (U+FE0F) and ZWJ (U+200D) sequences
-    while let Some(c) = remaining.chars().next() {
-        if c == '\u{fe0f}' || c == '\u{200d}' {
-            emoji.push(c);
-            remaining = &remaining[c.len_utf8()..];
-            if c == '\u{200d}' {
-                if let Some(next) = remaining.chars().next() {
-                    emoji.push(next);
-                    remaining = &remaining[next.len_utf8()..];
-                }
-            }
-        } else {
-            break;
-        }
+    if emoji.is_empty() || description.is_empty() {
+        return None;
     }
 
-    let remaining = remaining.strip_prefix(' ')?;
-
     Some(ToolCall {
-        emoji,
-        description: remaining.to_string(),
+        emoji: emoji.to_string(),
+        description: description.to_string(),
     })
 }
 
