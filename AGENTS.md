@@ -65,6 +65,30 @@ Integration tests live in `tests/parser_fixtures.rs` and run against real `.chat
 - Linear history enforced — rebase strategy only
 - Run `cargo test` before opening any PR
 
+## PR Theme Screenshots
+
+Every PR that touches renderer, theme, or CSS code must include updated theme screenshots in the description. This ensures reviewers can see the visual impact of changes.
+
+### How to generate
+
+1. Build and render the demo file: `cargo run -- theme-demos/theme-demo.chat.md`
+2. Screenshot each theme with headless Chrome at 1280x900:
+   ```bash
+   html_file=$(ls -t /tmp/view-session-*.html | head -1)
+   google-chrome --headless --disable-gpu --screenshot=theme-demos/midnight.png --window-size=1280,900 "$html_file"
+   sed 's/data-theme="midnight"/data-theme="<theme-slug>"/' "$html_file" > /tmp/view-session-<theme-slug>.html
+   google-chrome --headless --disable-gpu --screenshot=theme-demos/<theme-slug>.png --window-size=1280,900 /tmp/view-session-<theme-slug>.html
+   ```
+3. Commit the updated PNGs in `theme-demos/`. Only the latest version of each screenshot is kept — old versions are overwritten.
+
+### How to link in the PR description
+
+Use linked images (not inline) to keep the PR description compact:
+
+```markdown
+**Theme previews:** [Midnight](https://github.com/magaransoft/session-log-viewer/blob/<branch>/theme-demos/midnight.png) | [Daylight](https://github.com/magaransoft/session-log-viewer/blob/<branch>/theme-demos/daylight.png)
+```
+
 ## Distribution
 
 - Pre-built statically linked binaries are published as **GitHub Releases** (attached to tagged releases)
