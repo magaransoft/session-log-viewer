@@ -117,6 +117,50 @@ fn parses_rooster_finish_migration_to_helidon_nima() {
     assert_eq!(log.version, "0.1.0");
 }
 
+// ── Versioned section separators ──────────────────────────────────
+
+#[test]
+fn versioned_sections_are_skipped_in_session_block() {
+    let log = parse_fixture("versioned-sections-demo.chat.md");
+    let session = log.sections.iter().find_map(|s| {
+        if let Section::Session(meta) = s { Some(meta) } else { None }
+    }).expect("should have a session");
+    assert_eq!(session.title, "Testing versioned section separators");
+    assert_eq!(session.date, "2026-04-11 12:00 -05:00");
+    assert_eq!(session.branch, "1-implement-chat-log-viewer-cli");
+    assert_eq!(session.project, "session-log-viewer");
+    assert_eq!(session.participants.len(), 2);
+}
+
+#[test]
+fn versioned_sections_are_skipped_in_course_correction_body() {
+    let log = parse_fixture("versioned-sections-demo.chat.md");
+    let cc = log.sections.iter().find_map(|s| {
+        if let Section::CourseCorrection { topic, body } = s { Some((topic, body)) } else { None }
+    }).expect("should have a course correction");
+    assert_eq!(cc.0, "Versioned body content test");
+    assert!(cc.1.contains("Why this matters"), "body should contain v0.1.0 content");
+    assert!(!cc.1.contains("should be skipped"), "body should not contain v0.2.0 content");
+}
+
+#[test]
+fn versioned_sections_are_skipped_in_continued_session() {
+    let log = parse_fixture("versioned-sections-demo.chat.md");
+    let continued = log.sections.iter().find_map(|s| {
+        if let Section::ContinuedSession(meta) = s { Some(meta) } else { None }
+    }).expect("should have a continued session");
+    assert_eq!(continued.title, "Versioned continued test");
+    assert_eq!(continued.date, "2026-04-11 14:00 -05:00");
+}
+
+#[test]
+fn turns_after_versioned_blocks_are_parsed() {
+    let log = parse_fixture("versioned-sections-demo.chat.md");
+    let (human, agent, _, _) = count_sections(&log);
+    assert_eq!(human, 3, "should have 3 human turns");
+    assert_eq!(agent, 1, "should have 1 agent turn");
+}
+
 // ── Tool call parsing ─────────────────────────────────────────────
 
 #[test]

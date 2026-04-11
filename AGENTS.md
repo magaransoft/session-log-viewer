@@ -20,6 +20,7 @@ Key structural elements of the format:
 - Continued sessions: short (centered) or long (left-aligned) formats
 - Escaping: `<`/`>` always HTML-escaped in content; `<!-- Literal magic wand 🪄 -->` / `<!-- 🪄 -->` for structural collisions
 - Content indentation: one tab character per line (structural, stripped by parser)
+- Versioned section separators: `<---magaran/vX.Y.Z--->` (70 chars total) for forward-compatible block extensions; the parser skips content from versions higher than its own
 
 ## Build and Test
 

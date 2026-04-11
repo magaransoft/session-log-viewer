@@ -243,13 +243,68 @@ This looks like a delimiter but is actually content.
 
 ---
 
-## 8. Email Redaction
+## 8. Versioned Section Separators
+
+Delimited blocks (session, course correction, continued session) support **versioned section separators** for forward compatibility. These allow future spec versions to add fields or content to existing block types without breaking older parsers.
+
+### Format
+
+```
+<---------------------------magaran/v0.2.0--------------------------->
+```
+
+The separator is exactly **70 characters** (matching the `=` delimiter width):
+
+- Starts with `<` and ends with `>`
+- The version string (`magaran/vMAJOR.MINOR.PATCH`) is centered between `-` characters
+- If the dash count is odd, the extra dash goes on the right (trailing) side
+
+### Semantics
+
+A versioned separator marks the beginning of content that requires a parser of that version **or higher** to interpret. The content extends until:
+
+- The next versioned separator (which starts a new version-specific section), or
+- The closing `======` delimiter of the enclosing block
+
+### Parser behavior
+
+- Versioned separators may appear in both the **header** and **body** portions of any delimited block.
+- They must appear **after** the base content that all versions parse (e.g., metadata lines in a session block, or the summary in a course correction body).
+- Versioned sections must be **ordered by version** — lower versions first.
+- A parser for version X.Y.Z must:
+  1. Parse the base content of the block as normal.
+  2. Parse content from versioned sections where the version is ≤ X.Y.Z.
+  3. **Skip** content from versioned sections where the version is > X.Y.Z (advance to the next separator or closing delimiter).
+- A parser must never error on encountering a future version separator — it must silently skip the content.
+
+### Example: session block with future fields
+
+```
+======================================================================
+# Session: Example with versioned metadata
+
+- Date: 2026-04-11 12:00 -05:00
+- Branch: `feature-branch`
+- Project: my-project
+- Participants: Angel Blanco (NovaMage), Sylas🤖
+<---------------------------magaran/v0.2.0--------------------------->
+- Reviewer: Jane Doe
+<---------------------------magaran/v0.3.0--------------------------->
+- Priority: high
+======================================================================
+```
+
+A v0.1.0 parser reads Date, Branch, Project, and Participants, then skips everything from the v0.2.0 separator onward. A v0.2.0 parser additionally reads the Reviewer field, then skips the v0.3.0 content.
+
+---
+
+## 9. Email Redaction
 
 Email addresses appearing in content must be replaced with `<EMAIL>`. Since `<` and `>` in content are always HTML-escaped, this appears in the file as `&lt;EMAIL&gt;`.
 
 ---
 
-## 9. Complete Example
+## 10. Complete Example
 
 ```
 <!-- magaran/v0.1.0 -->
@@ -309,21 +364,22 @@ are resolved. Unresolved threads block the merge.
 
 ---
 
-## 10. Grammar Summary
+## 11. Grammar Summary
 
 For parser implementors, the file structure can be summarized as:
 
 ```
 FILE            = VERSION_LINE SESSION_BLOCK CONTENT*
 VERSION_LINE    = "<!-- magaran/" SEMVER " -->"
-SESSION_BLOCK   = DELIM_70 SESSION_HEADER METADATA+ DELIM_70
+SESSION_BLOCK   = DELIM_70 SESSION_HEADER METADATA+ VERSION_SEP* DELIM_70
 CONTENT         = HUMAN_TURN | AGENT_TURN | COURSE_CORRECTION | CONTINUED_SESSION
 HUMAN_TURN      = "## " PARTICIPANT_NAME NEWLINE TAB_CONTENT+
 AGENT_TURN      = "**** " AGENT_NAME "🤖 ****" NEWLINE (TOOL_BLOCK)? TAB_CONTENT*
 TOOL_BLOCK      = ("> " EMOJI " " DESCRIPTION NEWLINE)+
-COURSE_CORRECTION = DELIM_70 CENTERED_HEADER DELIM_70 BODY BLANK_LINE DELIM_70
-CONTINUED_SESSION = DELIM_70 (SHORT_CONTINUED | LONG_CONTINUED) DELIM_70
+COURSE_CORRECTION = DELIM_70 CENTERED_HEADER VERSION_SEP* DELIM_70 BODY VERSION_SEP* BLANK_LINE DELIM_70
+CONTINUED_SESSION = DELIM_70 (SHORT_CONTINUED | LONG_CONTINUED) VERSION_SEP* DELIM_70
 DELIM_70        = "=" x 70
+VERSION_SEP     = "<" "-"+ "magaran/v" SEMVER "-"+ ">"   (total length = 70)
 TAB_CONTENT     = TAB CHAR* NEWLINE
 LITERAL_BLOCK   = "<!-- Literal magic wand 🪄 -->" RAW_LINES "<!-- 🪄 -->"
 ```
