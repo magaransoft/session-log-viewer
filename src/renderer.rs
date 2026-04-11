@@ -18,13 +18,17 @@ pub fn render(chat_log: &ChatLog) -> String {
     let theme_css = themes::generate_theme_css(&all_themes);
     let theme_selector = themes::generate_theme_selector_html(&all_themes);
     let highlighter = Highlighter::new();
+    let default_theme_slug = all_themes
+        .first()
+        .map(|t| t.name.to_lowercase().replace(' ', "-"))
+        .unwrap_or_else(|| "midnight".to_string());
 
     let mut html = String::new();
 
     // HTML head
     html.push_str(&format!(
         r#"<!DOCTYPE html>
-<html lang="en" data-theme="midnight">
+<html lang="en" data-theme="{default_theme_slug}">
 <head>
 <meta charset="UTF-8">
 <meta name="viewport" content="width=device-width, initial-scale=1.0">
@@ -36,6 +40,7 @@ pub fn render(chat_log: &ChatLog) -> String {
 </head>
 <body>
 "#,
+        default_theme_slug = default_theme_slug,
         escaped_title = html_escape(&get_session_title(chat_log)),
         theme_css = theme_css,
         base_css = BASE_CSS,
