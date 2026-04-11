@@ -117,6 +117,27 @@ fn parses_rooster_finish_migration_to_helidon_nima() {
     assert_eq!(log.version, "0.1.0");
 }
 
+// ── Tool call parsing ─────────────────────────────────────────────
+
+#[test]
+fn agent_turns_have_tool_calls_parsed() {
+    let log = parse_fixture("17-consolidate-memory-and-document-checkpoints.chat.md");
+    let first_agent = log.sections.iter().find_map(|s| {
+        if let Section::AgentTurn { tool_calls, .. } = s {
+            if !tool_calls.is_empty() {
+                return Some(tool_calls.clone());
+            }
+        }
+        None
+    });
+    assert!(
+        first_agent.is_some(),
+        "should have at least one agent turn with tool calls"
+    );
+    let tool_calls = first_agent.unwrap();
+    assert!(tool_calls.len() >= 2, "first agent turn should have at least 2 tool calls");
+}
+
 // ── Cross-cutting structural assertions ────────────────────────────
 
 #[test]
