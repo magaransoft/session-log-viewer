@@ -32,7 +32,11 @@ fn main() {
 
     let html = view_session::renderer::render(&chat_log);
 
-    let temp_path = env::temp_dir().join(format!("view-session-{}.html", process::id()));
+    let input_stem = std::path::Path::new(file_path)
+        .file_stem()
+        .and_then(|s| s.to_str())
+        .unwrap_or("session");
+    let temp_path = env::temp_dir().join(format!("view-session-{}.html", input_stem));
     if let Err(e) = fs::write(&temp_path, &html) {
         eprintln!("Error writing temp file: {}", e);
         process::exit(1);
