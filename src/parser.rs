@@ -1,12 +1,16 @@
-/// Parser for Magaran chat log format (.chat.md files).
-///
-/// Implements a line-by-line state machine that reads the file and produces
-/// a ChatLog AST according to the magaran/v0.1.0 specification.
+//! Parser for the Magaran chat log format (`.chat.md` files).
+//!
+//! Implements a line-by-line state machine that reads the file and produces
+//! a [`ChatLog`] AST according to the magaran/v0.1.0 specification.
 
 use crate::ast::*;
 
 const DELIM_70: &str = "======================================================================";
 
+/// Parses a `.chat.md` file's contents into a structured [`ChatLog`].
+///
+/// Returns an error if the version line is missing/invalid or if a delimited
+/// block cannot be identified.
 pub fn parse(input: &str) -> Result<ChatLog, String> {
     let lines: Vec<&str> = input.lines().collect();
     if lines.is_empty() {
@@ -21,13 +25,11 @@ pub fn parse(input: &str) -> Result<ChatLog, String> {
     while i < lines.len() {
         let line = lines[i];
 
-        // Skip blank lines between sections
         if line.trim().is_empty() {
             i += 1;
             continue;
         }
 
-        // Check for 70 = delimiter
         if line == DELIM_70 {
             let (section, new_i) = parse_delimited_block(&lines, i, &mut participants)?;
             sections.push(section);
@@ -35,13 +37,11 @@ pub fn parse(input: &str) -> Result<ChatLog, String> {
             continue;
         }
 
-        // Check for literal content block (shouldn't appear outside a turn, but handle gracefully)
         if line.trim() == "<!-- Literal magic wand 🪄 -->" {
             i += 1;
             continue;
         }
 
-        // Check for human turn header: ## <participant>
         if let Some(speaker) = try_parse_human_header(line, &participants) {
             let (content, new_i) = collect_turn_content(&lines, i + 1, &participants);
             sections.push(Section::HumanTurn { speaker, content });
@@ -49,7 +49,6 @@ pub fn parse(input: &str) -> Result<ChatLog, String> {
             continue;
         }
 
-        // Check for agent turn header: **** <participant>🤖 ****
         if let Some(speaker) = try_parse_agent_header(line, &participants) {
             let (tool_calls, content, new_i) =
                 collect_agent_turn_content(&lines, i + 1, &participants);
@@ -62,15 +61,14 @@ pub fn parse(input: &str) -> Result<ChatLog, String> {
             continue;
         }
 
-        // Unknown line, skip
         i += 1;
     }
 
     Ok(ChatLog { version, sections })
 }
 
+/// Extracts the semantic version from the first line (`<!-- magaran/vX.Y.Z -->`).
 fn parse_version_line(line: &str) -> Result<String, String> {
-    // Expected: <!-- magaran/vX.Y.Z -->
     let trimmed = line.trim();
     if let Some(rest) = trimmed.strip_prefix("<!-- magaran/v") {
         if let Some(version) = rest.strip_suffix(" -->") {
@@ -83,12 +81,13 @@ fn parse_version_line(line: &str) -> Result<String, String> {
     ))
 }
 
+/// Identifies and dispatches a 70-`=` delimited block to the appropriate parser
+/// based on the first non-blank line after the opening delimiter.
 fn parse_delimited_block(
     lines: &[&str],
     start: usize,
     participants: &mut Vec<Participant>,
 ) -> Result<(Section, usize), String> {
-    // We're at the opening ====...==== line. Peek at the next non-blank line to determine block type.
     let mut next_i = start + 1;
     while next_i < lines.len() && lines[next_i].trim().is_empty() {
         next_i += 1;
@@ -99,24 +98,20 @@ fn parse_delimited_block(
 
     let next_line = lines[next_i];
 
-    // Session block: "# Session: <title>"
     if let Some(title) = next_line.strip_prefix("# Session: ") {
         return parse_session_block(lines, next_i, title.trim(), participants);
     }
 
-    // Long continued session: "# Continued session: <title>"
     if let Some(title) = next_line.strip_prefix("# Continued session: ") {
         return parse_long_continued_session(lines, next_i, title.trim(), participants);
     }
 
-    // Centered content — could be course correction or short continued session
     let trimmed = next_line.trim();
 
     if trimmed == "COURSE CORRECTION:" {
         return parse_course_correction(lines, start);
     }
 
-    // Also handle "COURSE CORRECTION: <topic>" on a single line
     if let Some(topic) = trimmed.strip_prefix("COURSE CORRECTION: ") {
         return parse_course_correction_single_line(lines, start, topic.trim());
     }
@@ -132,14 +127,15 @@ fn parse_delimited_block(
     ))
 }
 
+/// Parses the initial session metadata block (`# Session: <title>` + `- Key: value` lines).
+///
+/// Updates the shared `participants` list so subsequent turn headers can be matched.
 fn parse_session_block(
     lines: &[&str],
     title_line: usize,
     title: &str,
     participants: &mut Vec<Participant>,
 ) -> Result<(Section, usize), String> {
-    // title_line is the "# Session: <title>" line
-    // Then metadata lines until closing ====
     let mut i = title_line + 1;
     let mut date = String::new();
     let mut branch = String::new();
@@ -160,7 +156,6 @@ fn parse_session_block(
         i += 1;
     }
 
-    // Skip closing delimiter
     if i < lines.len() && lines[i] == DELIM_70 {
         i += 1;
     }
@@ -179,6 +174,7 @@ fn parse_session_block(
     ))
 }
 
+/// Splits a comma-separated participants string into [`Participant`] values.
 fn parse_participants(input: &str) -> Vec<Participant> {
     input
         .split(", ")
@@ -193,6 +189,7 @@ fn parse_participants(input: &str) -> Vec<Participant> {
         .collect()
 }
 
+/// Parses a long-format continued session block (left-aligned, full metadata).
 fn parse_long_continued_session(
     lines: &[&str],
     title_line: usize,
@@ -237,15 +234,12 @@ fn parse_long_continued_session(
     ))
 }
 
+/// Parses a short-format continued session block (centered, date only).
 fn parse_short_continued_session(
     lines: &[&str],
     start: usize,
     title: &str,
 ) -> Result<(Section, usize), String> {
-    // start is opening ====
-    // start+1 is centered "Continued session: <title>"
-    // start+2 is centered "Date: <date>"
-    // start+3 is closing ====
     let mut date = String::new();
     let mut i = start + 2;
 
@@ -273,38 +267,30 @@ fn parse_short_continued_session(
     ))
 }
 
+/// Parses a course correction with topic on a separate line (3-delimiter canonical format).
 fn parse_course_correction(
     lines: &[&str],
     start: usize,
 ) -> Result<(Section, usize), String> {
-    // start: opening ====
-    // start+1: centered "COURSE CORRECTION:"
-    // start+2: centered topic
-    // start+3: middle ====
-    // Then body lines until blank line + closing ====
     let topic = lines.get(start + 2).unwrap_or(&"").trim().to_string();
     let mut i = start + 3;
 
-    // Skip middle delimiter
     if i < lines.len() && lines[i] == DELIM_70 {
         i += 1;
     }
 
-    // Collect body until closing delimiter
     let mut body_lines = Vec::new();
     while i < lines.len() && lines[i] != DELIM_70 {
         body_lines.push(lines[i]);
         i += 1;
     }
 
-    // Remove trailing blank lines from body
     while body_lines.last().is_some_and(|l| l.trim().is_empty()) {
         body_lines.pop();
     }
 
     let body = body_lines.join("\n");
 
-    // Skip closing delimiter
     if i < lines.len() && lines[i] == DELIM_70 {
         i += 1;
     }
@@ -312,41 +298,35 @@ fn parse_course_correction(
     Ok((Section::CourseCorrection { topic, body }, i))
 }
 
+/// Parses a course correction with topic on the same line as `COURSE CORRECTION:`
+/// (2-delimiter variant produced by some converters).
 fn parse_course_correction_single_line(
     lines: &[&str],
     start: usize,
     topic: &str,
 ) -> Result<(Section, usize), String> {
-    // start: opening ====
-    // start+1: centered "COURSE CORRECTION: <topic>" (single line)
-    // start+2: middle ==== (or body starts directly if only 2 delimiters)
     let mut i = start + 2;
 
-    // Skip middle delimiter if present
     if i < lines.len() && lines[i] == DELIM_70 {
         i += 1;
     }
 
-    // Skip blank lines before body
     while i < lines.len() && lines[i].trim().is_empty() {
         i += 1;
     }
 
-    // Collect body until closing delimiter
     let mut body_lines = Vec::new();
     while i < lines.len() && lines[i] != DELIM_70 {
         body_lines.push(lines[i]);
         i += 1;
     }
 
-    // Remove trailing blank lines from body
     while body_lines.last().is_some_and(|l| l.trim().is_empty()) {
         body_lines.pop();
     }
 
     let body = body_lines.join("\n");
 
-    // Skip closing delimiter
     if i < lines.len() && lines[i] == DELIM_70 {
         i += 1;
     }
@@ -357,24 +337,23 @@ fn parse_course_correction_single_line(
     }, i))
 }
 
+/// Checks if a line is a `## <human participant>` turn header.
 fn try_parse_human_header(line: &str, participants: &[Participant]) -> Option<String> {
     let name = line.strip_prefix("## ")?;
-    // Verify it's a known participant
     for p in participants {
         if !p.is_agent && p.turn_header_name() == name {
             return Some(name.to_string());
         }
     }
-    // If no participants parsed yet (shouldn't happen in valid files), accept any ## header
     if participants.is_empty() {
         return Some(name.to_string());
     }
     None
 }
 
+/// Checks if a line is a `**** <agent>🤖 ****` turn header.
 fn try_parse_agent_header(line: &str, participants: &[Participant]) -> Option<String> {
     let inner = line.strip_prefix("**** ")?.strip_suffix(" ****")?;
-    // Verify it's a known agent participant
     for p in participants {
         if p.is_agent && p.turn_header_name() == inner {
             return Some(inner.to_string());
@@ -386,15 +365,20 @@ fn try_parse_agent_header(line: &str, participants: &[Participant]) -> Option<St
     None
 }
 
+/// Returns `true` if the line is any kind of turn header.
 fn is_turn_header(line: &str, participants: &[Participant]) -> bool {
     try_parse_human_header(line, participants).is_some()
         || try_parse_agent_header(line, participants).is_some()
 }
 
+/// Returns `true` if the line marks a section boundary (delimiter or turn header).
 fn is_section_boundary(line: &str, participants: &[Participant]) -> bool {
     line == DELIM_70 || is_turn_header(line, participants)
 }
 
+/// Collects tab-indented content lines for a turn, handling literal magic wand blocks.
+///
+/// Returns the joined content string and the line index where collection stopped.
 fn collect_turn_content(
     lines: &[&str],
     start: usize,
@@ -407,7 +391,6 @@ fn collect_turn_content(
     while i < lines.len() {
         let line = lines[i];
 
-        // Handle literal content blocks
         if line.trim() == "<!-- Literal magic wand 🪄 -->" {
             in_literal = true;
             i += 1;
@@ -425,24 +408,20 @@ fn collect_turn_content(
             continue;
         }
 
-        // Stop at section boundaries
         if is_section_boundary(line, participants) {
             break;
         }
 
-        // Skip blank lines (they're part of content spacing)
         if line.trim().is_empty() {
             content_lines.push(String::new());
             i += 1;
             continue;
         }
 
-        // Regular tab-indented content
         content_lines.push(strip_tab(line));
         i += 1;
     }
 
-    // Trim trailing empty lines
     while content_lines.last().is_some_and(|l| l.is_empty()) {
         content_lines.pop();
     }
@@ -450,6 +429,8 @@ fn collect_turn_content(
     (content_lines.join("\n"), i)
 }
 
+/// Collects an agent turn's tool calls (flush-left `> emoji desc` lines) followed
+/// by regular tab-indented content.
 fn collect_agent_turn_content(
     lines: &[&str],
     start: usize,
@@ -458,7 +439,6 @@ fn collect_agent_turn_content(
     let mut tool_calls = Vec::new();
     let mut i = start;
 
-    // First, collect any tool call lines (flush left, starting with "> ")
     while i < lines.len() {
         let line = lines[i];
         if let Some(tc) = try_parse_tool_call(line) {
@@ -469,33 +449,29 @@ fn collect_agent_turn_content(
         }
     }
 
-    // Then collect regular content
     let (content, new_i) = collect_turn_content(lines, i, participants);
-
     (tool_calls, content, new_i)
 }
 
+/// Attempts to parse a line as a tool call (`> <emoji> <description>`).
+///
+/// Handles multi-codepoint emojis including variation selectors and ZWJ sequences.
 fn try_parse_tool_call(line: &str) -> Option<ToolCall> {
     let rest = line.strip_prefix("> ")?;
-    // Next should be an emoji followed by a space
-    // Emojis can be multi-byte, so find the first space after the initial character(s)
     let mut chars = rest.chars();
     let first_char = chars.next()?;
 
-    // Collect emoji characters (some emojis are multi-codepoint)
     let mut emoji = String::new();
     emoji.push(first_char);
 
-    // Consume variation selectors and zero-width joiners that may follow
     let rest_str: String = chars.collect();
     let mut remaining = rest_str.as_str();
 
-    // Check for compound emojis (emoji + variation selector + ZWJ sequences)
+    // Consume variation selectors (U+FE0F) and ZWJ (U+200D) sequences
     while let Some(c) = remaining.chars().next() {
         if c == '\u{fe0f}' || c == '\u{200d}' {
             emoji.push(c);
             remaining = &remaining[c.len_utf8()..];
-            // After ZWJ, consume the next character too
             if c == '\u{200d}' {
                 if let Some(next) = remaining.chars().next() {
                     emoji.push(next);
@@ -507,7 +483,6 @@ fn try_parse_tool_call(line: &str) -> Option<ToolCall> {
         }
     }
 
-    // Expect a space separator
     let remaining = remaining.strip_prefix(' ')?;
 
     Some(ToolCall {
@@ -516,6 +491,7 @@ fn try_parse_tool_call(line: &str) -> Option<ToolCall> {
     })
 }
 
+/// Strips a single leading tab character (structural indentation).
 fn strip_tab(line: &str) -> String {
     if let Some(rest) = line.strip_prefix('\t') {
         rest.to_string()

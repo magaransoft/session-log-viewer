@@ -1,7 +1,7 @@
-/// HTML renderer for parsed ChatLog AST.
-///
-/// Produces a self-contained HTML file with embedded CSS, JS, and themes.
-/// All styling uses CSS custom properties for theme switching.
+//! HTML renderer for parsed [`ChatLog`] AST.
+//!
+//! Produces a self-contained HTML file with embedded CSS, JS, and themes.
+//! All styling uses CSS custom properties for theme switching.
 
 use pulldown_cmark::{CodeBlockKind, Event, Options, Parser, Tag, TagEnd};
 
@@ -9,6 +9,10 @@ use crate::ast::*;
 use crate::highlight::Highlighter;
 use crate::themes;
 
+/// Renders a parsed [`ChatLog`] into a self-contained HTML string.
+///
+/// The output includes all CSS (themes, layout, responsive), syntax-highlighted
+/// code blocks in both dark and light variants, and a JS-powered theme switcher.
 pub fn render(chat_log: &ChatLog) -> String {
     let all_themes = themes::all_themes();
     let theme_css = themes::generate_theme_css(&all_themes);
@@ -77,6 +81,7 @@ pub fn render(chat_log: &ChatLog) -> String {
     html
 }
 
+/// Extracts the session title from the first `Session` section, or falls back to "Untitled Session".
 fn get_session_title(chat_log: &ChatLog) -> String {
     for section in &chat_log.sections {
         if let Section::Session(meta) = section {
@@ -86,6 +91,7 @@ fn get_session_title(chat_log: &ChatLog) -> String {
     "Untitled Session".to_string()
 }
 
+/// Renders the initial session header (title bar) and sticky metadata bar with theme picker.
 fn render_session_header(meta: &SessionMeta, theme_selector: &str) -> String {
     let participants: Vec<String> = meta
         .participants
@@ -120,6 +126,7 @@ fn render_session_header(meta: &SessionMeta, theme_selector: &str) -> String {
     )
 }
 
+/// Renders a human turn as a right-aligned chat bubble.
 fn render_human_turn(speaker: &str, content: &str, highlighter: &Highlighter) -> String {
     let rendered_content = render_markdown(content, highlighter);
     format!(
@@ -135,6 +142,7 @@ fn render_human_turn(speaker: &str, content: &str, highlighter: &Highlighter) ->
     )
 }
 
+/// Renders an agent turn: centered tool-call bubble (if any) followed by a left-aligned chat bubble.
 fn render_agent_turn(
     speaker: &str,
     tool_calls: &[ToolCall],
@@ -175,6 +183,7 @@ fn render_agent_turn(
     html
 }
 
+/// Renders a course correction as a full-width warning banner with red left accent.
 fn render_course_correction(topic: &str, body: &str, highlighter: &Highlighter) -> String {
     let rendered_body = render_markdown(body, highlighter);
     format!(
@@ -189,6 +198,7 @@ fn render_course_correction(topic: &str, body: &str, highlighter: &Highlighter) 
     )
 }
 
+/// Renders a continued session boundary as a centered horizontal divider.
 fn render_continued_session(meta: &ContinuedSessionMeta) -> String {
     format!(
         r#"<div class="continued">
@@ -204,6 +214,10 @@ fn render_continued_session(meta: &ContinuedSessionMeta) -> String {
 }
 
 /// Render markdown content to HTML, with syntax-highlighted code blocks.
+/// Converts markdown content to HTML with syntax-highlighted code blocks.
+///
+/// Unescapes `&lt;`/`&gt;` entities from the chat format before markdown processing,
+/// while preserving redaction placeholders like `&lt;EMAIL&gt;`.
 fn render_markdown(input: &str, highlighter: &Highlighter) -> String {
     // First, unescape HTML entities that were escaped in the chat format.
     // Preserve redaction placeholders like &lt;EMAIL&gt; by converting them
@@ -282,6 +296,7 @@ fn render_markdown(input: &str, highlighter: &Highlighter) -> String {
     html_output
 }
 
+/// Maps a pulldown-cmark opening tag to its HTML equivalent.
 fn tag_to_html_open(tag: &Tag) -> String {
     match tag {
         Tag::Paragraph => "<p>".to_string(),
@@ -313,6 +328,7 @@ fn tag_to_html_open(tag: &Tag) -> String {
     }
 }
 
+/// Maps a pulldown-cmark closing tag to its HTML equivalent.
 fn tag_end_to_html(tag: &TagEnd) -> String {
     match tag {
         TagEnd::Paragraph => "</p>".to_string(),
@@ -341,10 +357,11 @@ fn html_escape(s: &str) -> String {
         .replace('"', "&quot;")
 }
 
-/// Preserve redaction placeholders like &lt;EMAIL&gt;, &lt;ACCOUNT_ID&gt;, etc.
-/// These are all-caps words wrapped in escaped angle brackets. We convert them
-/// to a safe representation that survives markdown processing, then the browser
-/// displays them as visible text.
+/// Converts redaction placeholders like `&lt;EMAIL&gt;` to visible `‹EMAIL›` before
+/// markdown processing, so they don't get swallowed as HTML tags.
+///
+/// Only matches all-caps identifiers (with optional underscores) between escaped
+/// angle brackets.
 fn preserve_redaction_placeholders(input: &str) -> String {
     let mut result = input.to_string();
     let mut search_from = 0;

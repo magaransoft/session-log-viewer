@@ -1,18 +1,20 @@
-/// Syntax highlighting wrapper around syntect.
-///
-/// Generates inline-styled HTML for code blocks. Produces both dark and light
-/// variants so the theme switcher can toggle between them with CSS.
+//! Syntax highlighting wrapper around syntect.
+//!
+//! Generates inline-styled HTML for fenced code blocks. Produces both dark and
+//! light variants so the theme switcher can toggle between them with CSS.
 
 use syntect::highlighting::ThemeSet;
 use syntect::html::highlighted_html_for_string;
 use syntect::parsing::SyntaxSet;
 
+/// Holds the loaded syntax definitions and highlight themes.
 pub struct Highlighter {
     syntax_set: SyntaxSet,
     theme_set: ThemeSet,
 }
 
 impl Highlighter {
+    /// Creates a new highlighter with syntect's bundled syntax definitions and themes.
     pub fn new() -> Self {
         Self {
             syntax_set: SyntaxSet::load_defaults_newlines(),
@@ -20,8 +22,9 @@ impl Highlighter {
         }
     }
 
-    /// Highlight a code block, returning HTML with inline styles.
-    /// Returns (dark_html, light_html) for theme switching.
+    /// Highlights a code block, returning `(dark_html, light_html)` for theme switching.
+    ///
+    /// Falls back to plain escaped HTML if highlighting fails.
     pub fn highlight(&self, code: &str, language: &str) -> (String, String) {
         let syntax = self
             .syntax_set

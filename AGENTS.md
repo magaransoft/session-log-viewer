@@ -36,9 +36,19 @@ cargo run -- path/to/file.chat.md
 
 ## Architecture
 
-- **Parser** — reads `.chat.md` files and produces a structured AST according to the Magaran spec
-- **Renderer** — transforms the AST into styled HTML
-- **CLI** — handles argument parsing, writes HTML to a temp file, opens the default browser
+- **`ast.rs`** — data structures (`ChatLog`, `Section`, `ToolCall`, etc.)
+- **`parser.rs`** — line-by-line state machine that produces a `ChatLog` AST
+- **`renderer.rs`** — converts the AST into self-contained HTML with embedded CSS/JS
+- **`highlight.rs`** — syntax highlighting wrapper around syntect (dual dark/light output)
+- **`themes.rs`** — theme definitions as CSS custom properties, theme selector HTML generation
+- **`lib.rs`** — library crate root (re-exports all modules)
+- **`main.rs`** — CLI entry point (read file, parse, render, write temp file, open browser)
+
+## Testing
+
+Integration tests live in `tests/parser_fixtures.rs` and run against real `.chat.md` files in `tests/fixtures/`. CI runs on every PR via `.github/workflows/ci.yml`.
+
+- **Safe Rust only** — `#![forbid(unsafe_code)]` is enforced on both the library and binary crates.
 
 ## Conventions
 

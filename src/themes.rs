@@ -1,14 +1,19 @@
-/// Theme definitions for the HTML renderer.
-///
-/// Each theme is a set of CSS custom properties. The renderer embeds all themes
-/// in the HTML and uses a JS-powered dropdown to switch between them.
+//! Theme definitions for the HTML renderer.
+//!
+//! Each theme is a set of CSS custom properties. The renderer embeds all themes
+//! in the HTML and uses a JS-powered dropdown to switch between them.
 
+/// A named color theme consisting of CSS custom property declarations.
 pub struct Theme {
+    /// Display name shown in the theme selector (e.g., `"Midnight"`).
     pub name: &'static str,
+    /// Category for grouping in the selector (e.g., `"Dark"`, `"Light"`).
     pub category: &'static str,
+    /// Raw CSS custom property declarations (the contents of a CSS rule block).
     pub css_vars: &'static str,
 }
 
+/// Returns all available themes.
 pub fn all_themes() -> Vec<Theme> {
     vec![
         Theme {
@@ -135,6 +140,8 @@ pub fn all_themes() -> Vec<Theme> {
 }
 
 /// Generate the CSS that uses custom properties, plus the theme definitions.
+/// Generates CSS that defines `:root` defaults and `[data-theme="..."]` overrides
+/// for each theme's custom properties.
 pub fn generate_theme_css(themes: &[Theme]) -> String {
     let mut css = String::new();
 
@@ -154,6 +161,8 @@ pub fn generate_theme_css(themes: &[Theme]) -> String {
 }
 
 /// Generate the theme selector HTML (dropdown).
+/// Generates the HTML `<select>` dropdown for the theme picker, with options
+/// grouped by category.
 pub fn generate_theme_selector_html(themes: &[Theme]) -> String {
     let mut html = String::from(
         r#"<select id="theme-selector" aria-label="Select theme" onchange="document.documentElement.setAttribute('data-theme', this.value)">"#,
