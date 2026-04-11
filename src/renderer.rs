@@ -80,7 +80,8 @@ pub fn render(chat_log: &ChatLog) -> String {
         }
     }
 
-    // Close
+    // Close the <div class="chat"> opened by render_session_header().
+    // A Session section is always present — the parser rejects files without one.
     html.push_str("</div>\n</body>\n</html>\n");
 
     html
@@ -397,6 +398,8 @@ fn html_escape(s: &str) -> String {
 
 /// Converts redaction placeholders like `&lt;EMAIL&gt;` to visible `‹EMAIL›` before
 /// markdown processing, so they don't get swallowed as HTML tags.
+/// Guillemet brackets (‹›) are intentional — they visually distinguish redacted
+/// placeholders from actual HTML angle brackets in the rendered output.
 ///
 /// Only matches all-caps identifiers (with optional underscores) between escaped
 /// angle brackets.
