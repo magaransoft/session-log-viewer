@@ -586,6 +586,13 @@ body {
 .turn.human .content code {
     background: var(--human-code-bg);
 }
+/* Reset inline code styling inside code blocks */
+pre.code-block code {
+    background: transparent;
+    padding: 0;
+    border-radius: 0;
+    font-size: inherit;
+}
 
 /* Code blocks */
 .code-block {
