@@ -67,8 +67,8 @@ pub fn parse(input: &str) -> Result<ChatLog, String> {
         i += 1;
     }
 
-    if !sections.iter().any(|s| matches!(s, Section::Session(_))) {
-        return Err("No session block found. The spec requires a session block immediately after the version identifier.".to_string());
+    if !matches!(sections.first(), Some(Section::Session(_))) {
+        return Err("No session block found. The spec requires a session block as the first content after the version identifier.".to_string());
     }
 
     Ok(ChatLog { version, sections })

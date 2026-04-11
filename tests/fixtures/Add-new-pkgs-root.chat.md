@@ -60,7 +60,7 @@
 
 > 💻 Installed SDKMAN, Java 21 Corretto, sbt 1.10.11. Docker required sudo — created admin-steps.sh for user to run.
 
-	After Docker was installed and containers started, created orion_dev and orion_test databases via docker exec. Set up api/.env with correct credentials for the local PostGIS container (user: admin, password: admin123, port: 5433). Copied .sbtopts.example to .sbtopts.
+	After Docker was installed and containers started, created orion_dev and orion_test databases via docker exec. Set up api/.env with correct credentials for the local PostGIS container (user: admin, password: &lt;PASSWORD&gt;, port: 5433). Copied .sbtopts.example to .sbtopts.
 
 ======================================================================
                    COURSE CORRECTION: Check svalidator documentation
