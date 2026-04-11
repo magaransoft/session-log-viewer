@@ -7,6 +7,8 @@
 - Branch: `9-replace-gnome-keyring-with-keepassxc`
 - Project: home-sandbox
 - Participants: Angel Blanco (NovaMage), Sylas🤖
+<---------------------------magaran/v0.2.0--------------------------->
+- Reviewer: Jane Doe
 ======================================================================
 
 ## NovaMage

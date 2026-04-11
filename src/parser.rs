@@ -7,6 +7,9 @@ use crate::ast::*;
 
 const DELIM_70: &str = "======================================================================";
 
+/// The version this parser implements. Lines from higher versions are skipped.
+const PARSER_VERSION: (u32, u32, u32) = (0, 1, 0);
+
 /// Parses a `.chat.md` file's contents into a structured [`ChatLog`].
 ///
 /// Returns an error if the version line is missing/invalid or if a delimited
@@ -147,14 +150,25 @@ fn parse_session_block(
     let mut parts: Vec<Participant> = Vec::new();
 
     while i < lines.len() && lines[i] != DELIM_70 {
-        let line = lines[i].trim();
-        if let Some(val) = line.strip_prefix("- Date: ") {
+        let line = lines[i];
+
+        if let Some(ver) = parse_version_separator(line) {
+            if is_future_version(ver) {
+                i = skip_future_version_content(lines, i + 1);
+                continue;
+            }
+            i += 1;
+            continue;
+        }
+
+        let trimmed = line.trim();
+        if let Some(val) = trimmed.strip_prefix("- Date: ") {
             date = val.to_string();
-        } else if let Some(val) = line.strip_prefix("- Branch: ") {
+        } else if let Some(val) = trimmed.strip_prefix("- Branch: ") {
             branch = val.trim_matches('`').to_string();
-        } else if let Some(val) = line.strip_prefix("- Project: ") {
+        } else if let Some(val) = trimmed.strip_prefix("- Project: ") {
             project = val.to_string();
-        } else if let Some(val) = line.strip_prefix("- Participants: ") {
+        } else if let Some(val) = trimmed.strip_prefix("- Participants: ") {
             parts = parse_participants(val);
         }
         i += 1;
@@ -207,14 +221,25 @@ fn parse_long_continued_session(
     let mut parts = None;
 
     while i < lines.len() && lines[i] != DELIM_70 {
-        let line = lines[i].trim();
-        if let Some(val) = line.strip_prefix("- Date: ") {
+        let line = lines[i];
+
+        if let Some(ver) = parse_version_separator(line) {
+            if is_future_version(ver) {
+                i = skip_future_version_content(lines, i + 1);
+                continue;
+            }
+            i += 1;
+            continue;
+        }
+
+        let trimmed = line.trim();
+        if let Some(val) = trimmed.strip_prefix("- Date: ") {
             date = val.to_string();
-        } else if let Some(val) = line.strip_prefix("- Branch: ") {
+        } else if let Some(val) = trimmed.strip_prefix("- Branch: ") {
             branch = Some(val.trim_matches('`').to_string());
-        } else if let Some(val) = line.strip_prefix("- Project: ") {
+        } else if let Some(val) = trimmed.strip_prefix("- Project: ") {
             project = Some(val.to_string());
-        } else if let Some(val) = line.strip_prefix("- Participants: ") {
+        } else if let Some(val) = trimmed.strip_prefix("- Participants: ") {
             let p = parse_participants(val);
             *participants = p.clone();
             parts = Some(p);
@@ -248,7 +273,18 @@ fn parse_short_continued_session(
     let mut i = start + 2;
 
     while i < lines.len() && lines[i] != DELIM_70 {
-        let trimmed = lines[i].trim();
+        let line = lines[i];
+
+        if let Some(ver) = parse_version_separator(line) {
+            if is_future_version(ver) {
+                i = skip_future_version_content(lines, i + 1);
+                continue;
+            }
+            i += 1;
+            continue;
+        }
+
+        let trimmed = line.trim();
         if let Some(val) = trimmed.strip_prefix("Date: ") {
             date = val.to_string();
         }
@@ -279,12 +315,33 @@ fn parse_course_correction(
     let topic = lines.get(start + 2).unwrap_or(&"").trim().to_string();
     let mut i = start + 3;
 
+    // Skip future version content in the header section
+    while i < lines.len() && lines[i] != DELIM_70 {
+        if let Some(ver) = parse_version_separator(lines[i]) {
+            if is_future_version(ver) {
+                i = skip_future_version_content(lines, i + 1);
+                continue;
+            }
+            i += 1;
+            continue;
+        }
+        i += 1;
+    }
+
     if i < lines.len() && lines[i] == DELIM_70 {
         i += 1;
     }
 
     let mut body_lines = Vec::new();
     while i < lines.len() && lines[i] != DELIM_70 {
+        if let Some(ver) = parse_version_separator(lines[i]) {
+            if is_future_version(ver) {
+                i = skip_future_version_content(lines, i + 1);
+                continue;
+            }
+            i += 1;
+            continue;
+        }
         body_lines.push(lines[i]);
         i += 1;
     }
@@ -321,6 +378,14 @@ fn parse_course_correction_single_line(
 
     let mut body_lines = Vec::new();
     while i < lines.len() && lines[i] != DELIM_70 {
+        if let Some(ver) = parse_version_separator(lines[i]) {
+            if is_future_version(ver) {
+                i = skip_future_version_content(lines, i + 1);
+                continue;
+            }
+            i += 1;
+            continue;
+        }
         body_lines.push(lines[i]);
         i += 1;
     }
@@ -481,6 +546,55 @@ fn try_parse_tool_call(line: &str) -> Option<ToolCall> {
         emoji: emoji.to_string(),
         description: description.to_string(),
     })
+}
+
+/// Checks if a line is a versioned section separator (`<---magaran/vX.Y.Z--->`)
+/// and returns the parsed version tuple if it is.
+fn parse_version_separator(line: &str) -> Option<(u32, u32, u32)> {
+    if line.len() != 70 || !line.starts_with('<') || !line.ends_with('>') {
+        return None;
+    }
+    let inner = line[1..line.len() - 1].trim_matches('-');
+    let version_str = inner.strip_prefix("magaran/v")?;
+    parse_semver(version_str)
+}
+
+/// Parses a "MAJOR.MINOR.PATCH" string into a tuple.
+fn parse_semver(s: &str) -> Option<(u32, u32, u32)> {
+    let parts: Vec<&str> = s.split('.').collect();
+    if parts.len() != 3 {
+        return None;
+    }
+    Some((
+        parts[0].parse().ok()?,
+        parts[1].parse().ok()?,
+        parts[2].parse().ok()?,
+    ))
+}
+
+/// Returns true if `version` is newer than what this parser supports.
+fn is_future_version(version: (u32, u32, u32)) -> bool {
+    version > PARSER_VERSION
+}
+
+/// Advances past lines belonging to a future version within a delimited block.
+/// Stops at the closing `======` delimiter or at a version separator the parser
+/// can handle. Returns the new line index.
+fn skip_future_version_content(lines: &[&str], start: usize) -> usize {
+    let mut i = start;
+    while i < lines.len() {
+        let line = lines[i];
+        if line == DELIM_70 {
+            break;
+        }
+        if let Some(ver) = parse_version_separator(line) {
+            if !is_future_version(ver) {
+                break;
+            }
+        }
+        i += 1;
+    }
+    i
 }
 
 /// Strips a single leading tab character (structural indentation).
