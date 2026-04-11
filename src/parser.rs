@@ -439,6 +439,11 @@ fn collect_agent_turn_content(
     let mut tool_calls = Vec::new();
     let mut i = start;
 
+    // Skip blank lines before tool calls
+    while i < lines.len() && lines[i].trim().is_empty() {
+        i += 1;
+    }
+
     while i < lines.len() {
         let line = lines[i];
         if let Some(tc) = try_parse_tool_call(line) {
