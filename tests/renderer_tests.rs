@@ -55,6 +55,17 @@ fn javascript_urls_are_stripped() {
 }
 
 #[test]
+fn protocol_relative_urls_are_stripped() {
+    let log = minimal_chat_log(vec![Section::AgentTurn {
+        speaker: "Bot🤖".to_string(),
+        tool_calls: vec![],
+        content: "[evil](//evil.example/payload)".to_string(),
+    }]);
+    let html = renderer::render(&log);
+    assert!(!html.contains("evil.example"), "protocol-relative URLs should be stripped");
+}
+
+#[test]
 fn safe_urls_are_preserved() {
     let log = minimal_chat_log(vec![Section::AgentTurn {
         speaker: "Bot🤖".to_string(),
