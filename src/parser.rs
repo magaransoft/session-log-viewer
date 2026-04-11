@@ -22,6 +22,14 @@ pub fn parse(input: &str) -> Result<ChatLog, String> {
     }
 
     let version = parse_version_line(lines[0])?;
+    if let Some(file_ver) = parse_semver(&version) {
+        if file_ver.0 != PARSER_VERSION.0 {
+            return Err(format!(
+                "Incompatible file version: magaran/v{}. This parser supports major version {}.",
+                version, PARSER_VERSION.0
+            ));
+        }
+    }
     let mut sections = Vec::new();
     let mut participants: Vec<Participant> = Vec::new();
     let mut i = 1;

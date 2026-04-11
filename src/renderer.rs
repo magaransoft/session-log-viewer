@@ -370,6 +370,9 @@ fn tag_end_to_html(tag: &TagEnd, in_table_head: bool) -> String {
 /// Strips dangerous URL schemes, allowing only http, https, mailto, and relative URLs.
 fn sanitize_url(url: &str) -> String {
     let trimmed = url.trim();
+    if trimmed.starts_with("//") {
+        return String::new();
+    }
     if trimmed.is_empty() || trimmed.starts_with('/') || trimmed.starts_with('#') {
         return trimmed.to_string();
     }
