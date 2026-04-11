@@ -370,7 +370,7 @@ For parser implementors, the file structure can be summarized as:
 
 ```
 FILE            = VERSION_LINE SESSION_BLOCK CONTENT*
-VERSION_LINE    = "<!-- magaran/" SEMVER " -->"
+VERSION_LINE    = "<!-- magaran/v" SEMVER " -->"
 SESSION_BLOCK   = DELIM_70 SESSION_HEADER METADATA+ VERSION_SEP* DELIM_70
 CONTENT         = HUMAN_TURN | AGENT_TURN | COURSE_CORRECTION | CONTINUED_SESSION
 HUMAN_TURN      = "## " PARTICIPANT_NAME NEWLINE TAB_CONTENT+
