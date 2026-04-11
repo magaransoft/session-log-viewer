@@ -22,6 +22,9 @@ pub fn parse(input: &str) -> Result<ChatLog, String> {
     }
 
     let version = parse_version_line(lines[0])?;
+    // Only reject incompatible major versions. Minor/patch differences are handled
+    // by versioned section separators — the parser skips content from higher
+    // minor/patch versions, enabling forward compatibility.
     if let Some(file_ver) = parse_semver(&version) {
         if file_ver.0 != PARSER_VERSION.0 {
             return Err(format!(
@@ -457,6 +460,8 @@ fn is_section_boundary(line: &str, participants: &[Participant]) -> bool {
 /// Collects tab-indented content lines for a turn, handling literal magic wand blocks.
 ///
 /// Returns the joined content string and the line index where collection stopped.
+// Intentionally tolerant of non-tab-indented lines — real-world chat logs may have
+// formatting variations from manual editing or format converters.
 fn collect_turn_content(
     lines: &[&str],
     start: usize,

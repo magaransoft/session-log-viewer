@@ -167,6 +167,9 @@ pub fn generate_theme_css(themes: &[Theme]) -> String {
 /// Generate the theme selector HTML (dropdown).
 /// Generates the HTML `<select>` dropdown for the theme picker, with options
 /// grouped by category.
+// Note: theme names/categories are not HTML-escaped here because they are
+// hardcoded &'static str literals, not user input. Only user-facing content
+// (parsed from chat logs) is escaped.
 pub fn generate_theme_selector_html(themes: &[Theme]) -> String {
     let mut html = String::from(
         r#"<select id="theme-selector" aria-label="Select theme" onchange="document.documentElement.setAttribute('data-theme', this.value)">"#,
