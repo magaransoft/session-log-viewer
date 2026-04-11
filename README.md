@@ -24,7 +24,7 @@ See [`specification/`](specification/) for the full format specification.
 
 ### From pre-built binary
 
-Download the latest release for your platform from the [releases page](https://github.com/magaransoft/session-log-viewer/releases). The binary is statically linked and portable — just place it somewhere in your `PATH`:
+Download the latest release for your platform from the [releases page](https://github.com/magaransoft/session-log-viewer/releases). Release binaries are portable — just place somewhere in your `PATH`:
 
 ```bash
 # Example: install to ~/.local/bin
