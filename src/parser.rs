@@ -15,7 +15,8 @@ const PARSER_VERSION: (u32, u32, u32) = (0, 1, 0);
 /// Returns an error if the version line is missing/invalid or if a delimited
 /// block cannot be identified.
 pub fn parse(input: &str) -> Result<ChatLog, String> {
-    let lines: Vec<&str> = input.lines().collect();
+    let normalized = input.replace("\r\n", "\n");
+    let lines: Vec<&str> = normalized.lines().collect();
     if lines.is_empty() {
         return Err("Empty file".to_string());
     }
