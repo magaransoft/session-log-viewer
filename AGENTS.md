@@ -101,3 +101,7 @@ Use linked images (not inline) for compact PR description:
 - Pre-built statically linked binaries published as **GitHub Releases** (attached to tagged releases)
 - Source install: `cargo install --path .` or `cargo install --git`
 - No package registry (npm, crates.io) — GitHub Releases is sole distribution channel
+
+## Session Logging
+
+**Never delegate session logging to sub-agents.** Main agent writes session logs — it's the one in the conversation w/ the user. Sub-agents lack conversation context → fabricate content. This is non-negotiable.
