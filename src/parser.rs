@@ -494,7 +494,11 @@ fn collect_turn_content(
         }
 
         if in_literal {
-            content_lines.push(strip_tab(line));
+            // Escape raw < and > in magic wand content so the renderer gets
+            // consistent &lt;/&gt; regardless of whether the logger used entity
+            // escaping or raw characters inside a magic wand block.
+            let stripped = strip_tab(line);
+            content_lines.push(stripped.replace('&', "&amp;").replace('<', "&lt;").replace('>', "&gt;"));
             i += 1;
             continue;
         }

@@ -20,6 +20,18 @@ Session logs follow the **Magaran chat log format**, a markdown-compatible speci
 
 See [`specification/`](specification/) for the full format specification.
 
+### Note for logger implementors
+
+When participant content contains angle brackets (e.g., `/proc/<pid>/exe`, `x < 5`), prefer wrapping the content in a **literal magic wand block** and writing the raw characters:
+
+```
+<!-- Literal magic wand 🪄 -->
+	we're talking about the hash of /proc/<pid>/exe right?
+<!-- 🪄 -->
+```
+
+This is much more readable in plain text than HTML entity escaping (`/proc/&lt;pid&gt;/exe`). The parser automatically escapes the raw characters for the renderer. Fall back to entity escaping only if the content itself contains the magic wand closer (`<!-- 🪄 -->`).
+
 ## Installation
 
 Requires [Rust](https://www.rust-lang.org/tools/install) (1.94+):

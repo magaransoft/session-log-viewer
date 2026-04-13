@@ -24,7 +24,7 @@ Key structural elements:
 - Tool calls: `> <emoji> <description>` (flush left, max 4 per turn)
 - Course corrections: 70 `=` delimited, centered `COURSE CORRECTION:` header, before relevant exchange
 - Continued sessions: short (centered) or long (left-aligned) formats
-- Escaping: `<`/`>` always HTML-escaped; `<!-- Literal magic wand 🪄 -->` / `<!-- 🪄 -->` for structural collisions
+- Escaping: `<`/`>` always HTML-escaped; `<!-- Literal magic wand 🪄 -->` / `<!-- 🪄 -->` for structural collisions and angle bracket readability
 - Content indentation: one tab per line (structural, stripped by parser)
 - Versioned section separators: `<---magaran/vX.Y.Z--->` (70 chars total) for forward-compatible block extensions; parser skips content from higher versions
 
@@ -99,6 +99,10 @@ Use linked images (not inline) for compact PR description:
 
 - **Build from source only** — `cargo install --path .` or `cargo install --git https://github.com/magaransoft/session-log-viewer`
 - No pre-built binaries, no pkg registry. Programmer's tool — review src (even via agent) before building. Normalizing binary downloads erodes that habit.
+
+## Guidance for Logger Implementors
+
+**Prefer magic wand for content w/ angle brackets.** When participant content contains `<` or `>` (e.g., `/proc/<pid>/exe`, `x < 5`), wrap in literal magic wand block + write raw chars. Parser escapes them automatically. Much more readable in plain text than `&lt;`/`&gt;` entity encoding. Fall back to entity escaping only if content contains magic wand closer (`<!-- 🪄 -->`).
 
 ## Session Logging
 
