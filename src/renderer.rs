@@ -222,16 +222,16 @@ fn render_continued_session(meta: &ContinuedSessionMeta) -> String {
     )
 }
 
-/// Render markdown content to HTML, with syntax-highlighted code blocks.
 /// Converts markdown content to HTML with syntax-highlighted code blocks.
 ///
-/// Unescapes `&lt;`/`&gt;` entities from the chat format before markdown processing,
-/// while preserving redaction placeholders like `&lt;EMAIL&gt;`.
+/// Protects paired `&lt;...&gt;` patterns from being consumed by the markdown parser,
+/// then unescapes remaining unpaired entities before markdown processing.
 fn render_markdown(input: &str, highlighter: &Highlighter) -> String {
-    // First, unescape HTML entities that were escaped in the chat format.
-    // Preserve redaction placeholders like &lt;EMAIL&gt; by converting them
-    // to a visible format before markdown processing.
-    let preserved = preserve_redaction_placeholders(input);
+    // Protect paired &lt;...&gt; patterns (like &lt;pid&gt;, &lt;EMAIL&gt;) from being
+    // swallowed by the markdown parser as HTML tags. Converts them to temporary PUA
+    // characters, restored to &lt;/&gt; after markdown rendering.
+    let preserved = preserve_escaped_angle_brackets(input);
+    // Unescape remaining unpaired &lt;/&gt; (e.g., "1 &lt; 2", code blocks with angle brackets).
     let unescaped = preserved.replace("&lt;", "<").replace("&gt;", ">");
 
     let mut options = Options::empty();
@@ -309,7 +309,7 @@ fn render_markdown(input: &str, highlighter: &Highlighter) -> String {
         }
     }
 
-    html_output
+    restore_escaped_angle_brackets(&html_output)
 }
 
 /// Maps a pulldown-cmark opening tag to its HTML equivalent.
@@ -399,14 +399,16 @@ fn html_escape(s: &str) -> String {
         .replace('"', "&quot;")
 }
 
-/// Converts redaction placeholders like `&lt;EMAIL&gt;` to visible `‹EMAIL›` before
-/// markdown processing, so they don't get swallowed as HTML tags.
-/// Guillemet brackets (‹›) are intentional — they visually distinguish redacted
-/// placeholders from actual HTML angle brackets in the rendered output.
-///
-/// Only matches all-caps identifiers (with optional underscores) between escaped
-/// angle brackets.
-fn preserve_redaction_placeholders(input: &str) -> String {
+/// Unicode Private Use Area characters used as temporary placeholders to protect
+/// escaped angle brackets from being swallowed by the markdown parser.
+const PUA_LT: char = '\u{E000}';
+const PUA_GT: char = '\u{E001}';
+
+/// Protects all `&lt;...&gt;` patterns from being consumed by the markdown parser
+/// by replacing them with temporary Unicode PUA characters. After markdown rendering,
+/// [`restore_escaped_angle_brackets`] converts them back to `&lt;`/`&gt;` so the
+/// browser displays actual angle brackets.
+fn preserve_escaped_angle_brackets(input: &str) -> String {
     let mut result = input.to_string();
     let mut search_from = 0;
 
@@ -422,24 +424,26 @@ fn preserve_redaction_placeholders(input: &str) -> String {
             continue;
         };
         let abs_end = after_open + end;
-        let placeholder = &result[after_open..abs_end];
+        let content = &result[after_open..abs_end];
 
-        // Only preserve if it looks like a redaction placeholder (ALL_CAPS, underscores)
-        if !placeholder.is_empty()
-            && placeholder
-                .chars()
-                .all(|c| c.is_ascii_uppercase() || c == '_')
-        {
-            let replacement = format!("‹{}›", placeholder);
-            let replace_end = abs_end + 4; // len of "&gt;"
-            result.replace_range(abs_start..replace_end, &replacement);
-            search_from = abs_start + replacement.len();
-        } else {
+        if content.is_empty() {
             search_from = after_open;
+            continue;
         }
+
+        let replace_end = abs_end + 4; // len of "&gt;"
+        let replacement = format!("{}{}{}", PUA_LT, content, PUA_GT);
+        result.replace_range(abs_start..replace_end, &replacement);
+        search_from = abs_start + replacement.len();
     }
 
     result
+}
+
+/// Replaces temporary PUA placeholder characters back to HTML-escaped angle brackets
+/// in the final rendered HTML output.
+fn restore_escaped_angle_brackets(html: &str) -> String {
+    html.replace(PUA_LT, "&lt;").replace(PUA_GT, "&gt;")
 }
 
 const BASE_CSS: &str = r#"
