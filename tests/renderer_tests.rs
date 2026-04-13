@@ -68,10 +68,10 @@ fn lowercase_escaped_angle_brackets_not_swallowed() {
 fn raw_angle_brackets_from_bad_logger_are_not_rendered_as_html() {
     // A badly-behaved logger might write raw < and > instead of &lt; and &gt;.
     // Per the magaran spec, loggers MUST escape these to &lt;/&gt;, or use the
-    // magic wand for literal angle brackets. The renderer does its best: raw
-    // angle brackets that form HTML-like patterns are dropped by pulldown-cmark
-    // (not rendered as actual HTML tags), so no XSS risk. Content is lost though —
-    // this is the logger's fault for violating the spec.
+    // magic wand for literal angle brackets. pulldown-cmark silently consumes
+    // raw <identifier> patterns as HTML (they are NOT emitted as Event::Html,
+    // so the renderer's html_escape handler never sees them). No XSS risk, but
+    // content is lost — this is the logger's fault for violating the spec.
     let log = minimal_chat_log(vec![Section::HumanTurn {
         speaker: "alice".to_string(),
         content: "Check /proc/<pid>/exe for the binary".to_string(),
