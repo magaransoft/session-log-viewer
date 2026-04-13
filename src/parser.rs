@@ -482,6 +482,9 @@ fn collect_turn_content(
     while i < lines.len() {
         let line = lines[i];
 
+        // Spec requires magic wand to wrap the entire turn content (no partial wrapping).
+        // This parser is intentionally tolerant — it accepts markers anywhere within a turn.
+        // Other parser implementations may choose to reject partial wrapping per the spec.
         if line.trim() == "<!-- Literal magic wand 🪄 -->" {
             in_literal = true;
             i += 1;
