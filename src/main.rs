@@ -7,14 +7,46 @@ use std::process;
 fn main() {
     let args: Vec<String> = env::args().collect();
 
-    if args.len() < 2 {
-        eprintln!("Usage: view-session <file.chat.md>");
-        process::exit(1);
+    let mut file_path = None;
+    let mut output_path = None;
+    let mut no_browser = false;
+
+    let mut i = 1;
+    while i < args.len() {
+        match args[i].as_str() {
+            "--no-browser" => no_browser = true,
+            "--output" | "-o" => {
+                i += 1;
+                if i >= args.len() {
+                    eprintln!("Error: --output requires a file path argument");
+                    process::exit(1);
+                }
+                output_path = Some(args[i].clone());
+            }
+            arg if arg.starts_with('-') => {
+                eprintln!("Unknown option: {}", arg);
+                process::exit(1);
+            }
+            _ => {
+                if file_path.is_some() {
+                    eprintln!("Error: multiple input files not supported");
+                    process::exit(1);
+                }
+                file_path = Some(args[i].clone());
+            }
+        }
+        i += 1;
     }
 
-    let file_path = &args[1];
+    let file_path = match file_path {
+        Some(p) => p,
+        None => {
+            eprintln!("Usage: view-session [--output|-o <file>] [--no-browser] <file.chat.md>");
+            process::exit(1);
+        }
+    };
 
-    let input = match fs::read_to_string(file_path) {
+    let input = match fs::read_to_string(&file_path) {
         Ok(content) => content,
         Err(e) => {
             eprintln!("Error reading file '{}': {}", file_path, e);
@@ -32,19 +64,27 @@ fn main() {
 
     let html = view_session::renderer::render(&chat_log);
 
-    let input_stem = std::path::Path::new(file_path)
-        .file_stem()
-        .and_then(|s| s.to_str())
-        .unwrap_or("session");
-    let temp_path = env::temp_dir().join(format!("view-session-{}.html", input_stem));
-    if let Err(e) = fs::write(&temp_path, &html) {
-        eprintln!("Error writing temp file: {}", e);
+    let dest = match output_path {
+        Some(p) => std::path::PathBuf::from(p),
+        None => {
+            let input_stem = std::path::Path::new(&file_path)
+                .file_stem()
+                .and_then(|s| s.to_str())
+                .unwrap_or("session");
+            env::temp_dir().join(format!("view-session-{}.html", input_stem))
+        }
+    };
+
+    if let Err(e) = fs::write(&dest, &html) {
+        eprintln!("Error writing file: {}", e);
         process::exit(1);
     }
 
-    if let Err(e) = open::that(&temp_path) {
-        eprintln!("Error opening browser: {}", e);
-        eprintln!("HTML file written to: {}", temp_path.display());
-        process::exit(1);
+    if !no_browser {
+        if let Err(e) = open::that(&dest) {
+            eprintln!("Error opening browser: {}", e);
+            eprintln!("HTML file written to: {}", dest.display());
+            process::exit(1);
+        }
     }
 }

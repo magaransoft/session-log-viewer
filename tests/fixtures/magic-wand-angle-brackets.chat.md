@@ -16,3 +16,17 @@
 <!-- Literal magic wand 🪄 -->
 	Yes, "binary hashes" = hash of `/proc/<pid>/exe` for each link. Always.
 <!-- 🪄 -->
+
+## NovaMage
+<!-- Literal magic wand 🪄 -->
+	Multiple angle brackets: `/proc/<pid>/exe`, `/proc/<pid>/maps`, and x < 5, y > 3.
+	Also strace output: `strace -fe trace=execve 2>&1 | grep secret-tool`
+<!-- 🪄 -->
+
+**** Sylas🤖 ****
+<!-- Literal magic wand 🪄 -->
+	The magic wand markers must be escaped if they appear in content.
+	For example, the opener looks like this: &lt;!-- Literal magic wand 🪄 --&gt;
+	And the closer looks like this: &lt;!-- 🪄 --&gt;
+	But raw <angle> brackets like /proc/<pid>/exe are fine.
+<!-- 🪄 -->
