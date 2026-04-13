@@ -210,7 +210,7 @@ Used when any metadata besides the date has changed (different participants, pro
 
 ### HTML Entity Escaping
 
-All `<` and `>` characters appearing in participant content (both human and agent messages) are **always** escaped to their HTML entities:
+All `<` and `>` characters appearing in participant content (both human and agent messages) **must** be escaped to their HTML entities:
 
 - `<` → `&lt;`
 - `>` → `&gt;`
@@ -220,11 +220,13 @@ This prevents collisions with:
 - Literal content markers
 - Tool call lines (which start with `>`)
 
+**Exception:** inside literal content blocks (magic wand, Section 7.2), `<` and `>` may be written raw. The parser escapes them automatically. This is the recommended approach when content contains angle brackets, as it preserves plain-text readability. See Section 7.2 for details.
+
 The `=` character is **not** escaped. The 70 `=` delimiter is specific enough (exactly 70 `=` on a line by itself) that collisions are extremely unlikely.
 
 ### Literal Content Blocks (The Magic Wand)
 
-For any content that would structurally confuse the parser (e.g., a line matching `## <participant name>`, `**** <agent>🤖 ****`, or a line of exactly 70 `=` characters), the content is wrapped in the magic wand markers:
+For any content that would structurally confuse the parser or that contains `<`/`>` characters, the content is wrapped in the magic wand markers:
 
 ```
 <!-- Literal magic wand 🪄 -->
@@ -234,12 +236,14 @@ This looks like a turn boundary but is actually quoted content.
 This looks like an agent header but is actually content.
 ======================================================================
 This looks like a delimiter but is actually content.
+The hash of /proc/<pid>/exe identifies the loaded binary.
 <!-- 🪄 -->
 ```
 
 - Everything between `<!-- Literal magic wand 🪄 -->` and `<!-- 🪄 -->` is treated as raw content belonging to the current turn. No parsing of turn boundaries, tool calls, or delimiters occurs within.
+- **Raw `<` and `>` are permitted** inside magic wand blocks. The parser escapes them to `&lt;`/`&gt;` automatically. This is the **recommended approach** for content containing angle brackets (e.g., `/proc/<pid>/exe`, `x < 5`), as it preserves plain-text readability while producing correct rendered output.
 - These markers are HTML comments, invisible when rendered as markdown.
-- If a participant literally writes `<!-- Literal magic wand 🪄 -->` or `<!-- 🪄 -->`, the `<` and `>` are already escaped to HTML entities by Rule 7.1, so no collision is possible.
+- If a participant literally writes `<!-- Literal magic wand 🪄 -->` or `<!-- 🪄 -->`, the `<` and `>` are escaped to HTML entities by Rule 7.1 (outside a magic wand block), so no collision is possible. However, if the closer `<!-- 🪄 -->` appears in content that is *inside* a magic wand block, it will terminate the block prematurely. In this case, the logger must fall back to HTML entity escaping for that passage.
 
 ---
 
