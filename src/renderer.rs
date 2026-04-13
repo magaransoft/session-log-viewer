@@ -401,15 +401,32 @@ fn html_escape(s: &str) -> String {
 
 /// Unicode Private Use Area characters used as temporary placeholders to protect
 /// escaped angle brackets from being swallowed by the markdown parser.
+/// Any pre-existing PUA sentinels in the input are escaped first to avoid collision.
 const PUA_LT: char = '\u{E000}';
 const PUA_GT: char = '\u{E001}';
+const PUA_ESC: char = '\u{E002}';
+
+/// Escapes any pre-existing PUA sentinel characters in the input so they aren't
+/// confused with our placeholders during restore. Uses U+E002 as an escape prefix:
+/// U+E000 → U+E002 U+E000, U+E001 → U+E002 U+E001, U+E002 → U+E002 U+E002.
+fn escape_pua_sentinels(input: &str) -> String {
+    let mut result = String::with_capacity(input.len());
+    for ch in input.chars() {
+        if ch == PUA_ESC || ch == PUA_LT || ch == PUA_GT {
+            result.push(PUA_ESC);
+        }
+        result.push(ch);
+    }
+    result
+}
 
 /// Protects all `&lt;...&gt;` patterns from being consumed by the markdown parser
-/// by replacing them with temporary Unicode PUA characters. After markdown rendering,
-/// [`restore_escaped_angle_brackets`] converts them back to `&lt;`/`&gt;` so the
-/// browser displays actual angle brackets.
+/// by replacing them with temporary Unicode PUA characters. Pre-existing PUA
+/// characters in the input are escaped first to avoid collision. After markdown
+/// rendering, [`restore_escaped_angle_brackets`] converts placeholders back to
+/// `&lt;`/`&gt;` and restores any original PUA characters.
 fn preserve_escaped_angle_brackets(input: &str) -> String {
-    let mut result = input.to_string();
+    let mut result = escape_pua_sentinels(input);
     let mut search_from = 0;
 
     loop {
@@ -440,10 +457,24 @@ fn preserve_escaped_angle_brackets(input: &str) -> String {
     result
 }
 
-/// Replaces temporary PUA placeholder characters back to HTML-escaped angle brackets
-/// in the final rendered HTML output.
+/// Replaces temporary PUA placeholder characters back to HTML-escaped angle brackets,
+/// then restores any pre-existing PUA characters that were escaped before processing.
 fn restore_escaped_angle_brackets(html: &str) -> String {
-    html.replace(PUA_LT, "&lt;").replace(PUA_GT, "&gt;")
+    // First, replace our sentinels with the intended HTML entities
+    let restored = html.replace(PUA_LT, "&lt;").replace(PUA_GT, "&gt;");
+    // Then unescape any original PUA chars: ESC+X → X
+    let mut result = String::with_capacity(restored.len());
+    let mut chars = restored.chars();
+    while let Some(ch) = chars.next() {
+        if ch == PUA_ESC {
+            if let Some(next) = chars.next() {
+                result.push(next);
+            }
+        } else {
+            result.push(ch);
+        }
+    }
+    result
 }
 
 const BASE_CSS: &str = r#"
