@@ -10,9 +10,9 @@ Session 1 (2026-04-10): Built session-log-viewer from scratch — empty repo →
 
 Session 2 (2026-04-11): 10 rounds Copilot code review, versioned section separators for forward compat, theme demo screenshots, renderer tests.
 
-## Key Decisions
+## Key Decisions and Rationale
 
-### Format Spec (magaran/v0.1.0)
+### Format Specification (magaran/v0.1.0)
 - **Version on line 1** as HTML comment (`<!-- magaran/v0.1.0 -->`) — invisible in markdown renderers, easy to parse
 - **70 `=` delimiter** for structural blocks — tribute to Unix epoch year 1970. Used for session metadata, course corrections, continued sessions
 - **Tab indentation** for content — users config visual width via editor settings
