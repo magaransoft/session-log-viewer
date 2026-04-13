@@ -62,7 +62,6 @@ Integration tests in `tests/parser_fixtures.rs`, run against real `.chat.md` fil
 - **Tests mandatory** — every parser feature needs test cases validating against spec. Include edge cases for escaping, literal blocks, structural collisions.
 - **Spec is source of truth** — code/spec disagree: spec wins. Update code, not spec (unless spec has bug — discuss with user first).
 - **Backwards compatibility** — parser handles all supported format versions. New spec versions must not break older ones.
-- **Static linking** — release binaries statically linked for portability. CI config pending.
 - **No intermediate files** — only writes temp file for browser. No other output unless CLI flags request it.
 
 ## Branch and Release Workflow
@@ -98,9 +97,8 @@ Use linked images (not inline) for compact PR description:
 
 ## Distribution
 
-- Pre-built statically linked binaries published as **GitHub Releases** (attached to tagged releases)
-- Source install: `cargo install --path .` or `cargo install --git`
-- No package registry (npm, crates.io) — GitHub Releases is sole distribution channel
+- **Build from source only** — `cargo install --path .` or `cargo install --git`
+- No pre-built binaries, no package registry. This is a programmer's tool — users should review the source (even via an agent) before building. Normalizing binary downloads erodes that habit.
 
 ## Session Logging
 

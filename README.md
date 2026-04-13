@@ -22,23 +22,15 @@ See [`specification/`](specification/) for the full format specification.
 
 ## Installation
 
-### From pre-built binary
-
-Download the latest release for your platform from the [releases page](https://github.com/magaransoft/session-log-viewer/releases). Release binaries are portable — just place somewhere in your `PATH`:
-
-```bash
-# Example: install to ~/.local/bin
-cp view-session ~/.local/bin/
-chmod +x ~/.local/bin/view-session
-```
-
-### From source
-
 Requires [Rust](https://www.rust-lang.org/tools/install) (1.94+):
 
 ```bash
+git clone https://github.com/magaransoft/session-log-viewer.git
+cd session-log-viewer
 cargo install --path .
 ```
+
+We don't distribute pre-built binaries. This is a tool for programmers — you have the source, so read it (or have an agent review it) before you build. Building that habit matters more than saving a `cargo install`.
 
 ## Usage
 
