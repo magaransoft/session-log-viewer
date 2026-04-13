@@ -242,8 +242,9 @@ The hash of /proc/<pid>/exe identifies the loaded binary.
 
 - Everything between `<!-- Literal magic wand 🪄 -->` and `<!-- 🪄 -->` is treated as raw content belonging to the current turn. No parsing of turn boundaries, tool calls, or delimiters occurs within.
 - **Raw `<` and `>` are permitted** inside magic wand blocks. The parser escapes them to `&lt;`/`&gt;` automatically. This is the **recommended approach** for content containing angle brackets (e.g., `/proc/<pid>/exe`, `x < 5`), as it preserves plain-text readability while producing correct rendered output.
+- **Whole-content wrapping only.** If a magic wand block appears in a turn, it must wrap the **entire** content of that turn — it must appear immediately at the start and close at the end. Partial wrapping (e.g., wrapping a single line in the middle of a turn) is not permitted. This prevents littering the transcript with magic wand markers and keeps plain-text readability high.
 - These markers are HTML comments, invisible when rendered as markdown.
-- If a participant literally writes `<!-- Literal magic wand 🪄 -->` or `<!-- 🪄 -->`, the `<` and `>` are escaped to HTML entities by Rule 7.1 (outside a magic wand block), so no collision is possible. However, if the closer `<!-- 🪄 -->` appears in content that is *inside* a magic wand block, it will terminate the block prematurely. In this case, the logger must fall back to HTML entity escaping for that passage.
+- **The only mandatory escapes inside a magic wand block are the magic wand markers themselves.** If participant content contains the literal text `<!-- Literal magic wand 🪄 -->` or `<!-- 🪄 -->`, the logger must HTML-entity-escape the `<` and `>` in those specific strings (producing `&lt;!-- Literal magic wand 🪄 --&gt;` or `&lt;!-- 🪄 --&gt;`). The opener must be escaped because it would allow subsequent content to bypass parser escaping. The closer must be escaped because it would terminate the block prematurely. Everything else inside a magic wand block — angle brackets, delimiter-like lines, turn-header-like lines — is written raw and handled by the parser.
 
 ---
 
