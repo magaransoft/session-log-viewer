@@ -31,15 +31,51 @@ fn minimal_chat_log(sections: Vec<Section>) -> ChatLog {
 }
 
 #[test]
-fn redaction_placeholders_render_as_guillemets() {
+fn redaction_placeholders_render_as_angle_brackets() {
     let log = minimal_chat_log(vec![Section::AgentTurn {
         speaker: "Bot🤖".to_string(),
         tool_calls: vec![],
         content: "Contact &lt;EMAIL&gt; for details.".to_string(),
     }]);
     let html = renderer::render(&log);
-    assert!(html.contains("‹EMAIL›"), "redaction placeholder should render as guillemets");
-    assert!(!html.contains("&lt;EMAIL&gt;"), "raw escaped placeholder should not appear in output");
+    assert!(html.contains("&lt;EMAIL&gt;"), "redaction placeholder should render as angle brackets");
+    assert!(!html.contains("‹EMAIL›"), "guillemets should not appear in output");
+}
+
+#[test]
+fn lowercase_escaped_angle_brackets_not_swallowed() {
+    // Bug replica: /proc/&lt;pid&gt;/exe was rendering as /proc//exe because
+    // the markdown parser consumed <pid> as an unknown HTML tag.
+    // From secret-agent session log: NovaMage discussing process ancestry validation.
+    let log = minimal_chat_log(vec![Section::HumanTurn {
+        speaker: "alice".to_string(),
+        content: "Also, just to confirm, when you say \"binary hashes\", we're talking about the hash of /proc/&lt;pid&gt;/exe right?".to_string(),
+    }]);
+    let html = renderer::render(&log);
+    assert!(
+        html.contains("/proc/&lt;pid&gt;/exe"),
+        "escaped angle brackets in content must survive markdown rendering: got {}",
+        &html[html.find("/proc/").unwrap_or(0)..html.find("/proc/").unwrap_or(0) + 40]
+    );
+}
+
+#[test]
+fn raw_angle_brackets_from_bad_logger_are_not_rendered_as_html() {
+    // A badly-behaved logger might write raw < and > instead of &lt; and &gt;.
+    // Per the magaran spec, loggers MUST escape these to &lt;/&gt;, or use the
+    // magic wand for literal angle brackets. The renderer does its best: raw
+    // angle brackets that form HTML-like patterns are dropped by pulldown-cmark
+    // (not rendered as actual HTML tags), so no XSS risk. Content is lost though —
+    // this is the logger's fault for violating the spec.
+    let log = minimal_chat_log(vec![Section::HumanTurn {
+        speaker: "alice".to_string(),
+        content: "Check /proc/<pid>/exe for the binary".to_string(),
+    }]);
+    let html = renderer::render(&log);
+    assert!(
+        !html.contains("<pid>"),
+        "raw angle brackets must not appear as HTML tags in output"
+    );
 }
 
 #[test]
