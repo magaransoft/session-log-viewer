@@ -498,7 +498,7 @@ fn collect_turn_content(
             // consistent &lt;/&gt; regardless of whether the logger used entity
             // escaping or raw characters inside a magic wand block.
             let stripped = strip_tab(line);
-            content_lines.push(stripped.replace('&', "&amp;").replace('<', "&lt;").replace('>', "&gt;"));
+            content_lines.push(stripped.replace('<', "&lt;").replace('>', "&gt;"));
             i += 1;
             continue;
         }

@@ -247,10 +247,9 @@ fn session_metadata_has_required_fields() {
 
 #[test]
 fn magic_wand_angle_brackets_render_correctly() {
-    // Loggers may use the magic wand to write raw < and > for readability.
-    // The parser escapes them to &lt;/&gt;, and the renderer preserves them
-    // as visible angle brackets in the HTML output.
     // Bug replica from secret-agent session log: NovaMage asking about /proc/<pid>/exe.
+    // Loggers use magic wand to write raw < and > for readability. Parser escapes
+    // them to &lt;/&gt;, renderer preserves them as visible angle brackets in HTML.
     let log = parse_fixture("magic-wand-angle-brackets.chat.md");
     let html = renderer::render(&log);
 
@@ -258,4 +257,63 @@ fn magic_wand_angle_brackets_render_correctly() {
         html.contains("/proc/&lt;pid&gt;/exe"),
         "literal <pid> from magic wand should render as visible angle brackets"
     );
+}
+
+#[test]
+fn magic_wand_multiple_angle_brackets_in_one_turn() {
+    let log = parse_fixture("magic-wand-angle-brackets.chat.md");
+    let html = renderer::render(&log);
+
+    // Multiple different angle bracket patterns in the same magic wand block
+    assert!(
+        html.contains("/proc/&lt;pid&gt;/maps"),
+        "multiple angle bracket patterns should all survive in same turn"
+    );
+    assert!(
+        html.contains("x &lt; 5"),
+        "less-than comparisons should render correctly"
+    );
+    assert!(
+        html.contains("y &gt; 3"),
+        "greater-than comparisons should render correctly"
+    );
+}
+
+#[test]
+fn magic_wand_ampersand_unescaped() {
+    let log = parse_fixture("magic-wand-angle-brackets.chat.md");
+    let html = renderer::render(&log);
+
+    // 2>&1 inside magic wand: > escaped to &gt; by parser, & passes through
+    // to markdown then html_escape produces &amp;
+    assert!(
+        html.contains("2&gt;&amp;1"),
+        "ampersand and angle bracket in shell redirect should render correctly"
+    );
+}
+
+#[test]
+fn magic_wand_escaped_markers_in_content() {
+    // The only things that MUST be escaped inside a magic wand block are the
+    // magic wand markers themselves. They should render as visible text.
+    let log = parse_fixture("magic-wand-angle-brackets.chat.md");
+    let html = renderer::render(&log);
+
+    assert!(
+        html.contains("&lt;!-- Literal magic wand"),
+        "escaped magic wand opener in content should render as visible text"
+    );
+    assert!(
+        html.contains("&lt;!-- 🪄 --&gt;"),
+        "escaped magic wand closer in content should render as visible text"
+    );
+}
+
+#[test]
+fn magic_wand_does_not_affect_unrelated_turns() {
+    // Turns without magic wand should still work normally
+    let log = parse_fixture("magic-wand-angle-brackets.chat.md");
+    let (human, agent, _, _) = count_sections(&log);
+    assert_eq!(human, 2, "should have 2 human turns");
+    assert_eq!(agent, 2, "should have 2 agent turns");
 }
