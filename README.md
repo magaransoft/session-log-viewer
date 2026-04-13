@@ -22,7 +22,7 @@ See [`specification/`](specification/) for the full format specification.
 
 ## Installation
 
-Requires [Rust](https://www.rust-lang.org/tools/install) (current stable recommended):
+Requires [Rust](https://www.rust-lang.org/tools/install) (1.94+):
 
 ```bash
 git clone https://github.com/magaransoft/session-log-viewer.git
