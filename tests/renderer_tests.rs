@@ -52,10 +52,15 @@ fn lowercase_escaped_angle_brackets_not_swallowed() {
         content: "Also, just to confirm, when you say \"binary hashes\", we're talking about the hash of /proc/&lt;pid&gt;/exe right?".to_string(),
     }]);
     let html = renderer::render(&log);
+    let start = html.find("/proc/").unwrap_or(0);
+    let snippet = html
+        .get(start..)
+        .and_then(|tail| tail.get(..40).or(Some(tail)))
+        .unwrap_or(&html);
     assert!(
         html.contains("/proc/&lt;pid&gt;/exe"),
         "escaped angle brackets in content must survive markdown rendering: got {}",
-        &html[html.find("/proc/").unwrap_or(0)..html.find("/proc/").unwrap_or(0) + 40]
+        snippet
     );
 }
 
