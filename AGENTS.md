@@ -102,7 +102,7 @@ Use linked images (not inline) for compact PR description:
 
 ## Guidance for Logger Implementors
 
-**Prefer magic wand for content w/ angle brackets.** When participant content contains `<` or `>` (e.g., `/proc/<pid>/exe`, `x < 5`), wrap in literal magic wand block + write raw chars. Parser escapes them automatically. Much more readable in plain text than `&lt;`/`&gt;` entity encoding. Fall back to entity escaping only if content contains magic wand closer (`<!-- 🪄 -->`).
+**Prefer magic wand for content w/ angle brackets.** When participant content contains `<` or `>` (e.g., `/proc/<pid>/exe`, `x < 5`), wrap entire turn content in literal magic wand block + write raw chars. Parser escapes them automatically. Much more readable in plain text than `&lt;`/`&gt;` entity encoding. Only escape magic wand markers themselves if they appear literally in content — everything else written raw.
 
 ## Session Logging
 

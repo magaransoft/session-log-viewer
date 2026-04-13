@@ -30,7 +30,7 @@ When participant content contains angle brackets (e.g., `/proc/<pid>/exe`, `x < 
 <!-- 🪄 -->
 ```
 
-This is much more readable in plain text than HTML entity escaping (`/proc/&lt;pid&gt;/exe`). The parser automatically escapes the raw characters for the renderer. Fall back to entity escaping only if the content itself contains the magic wand closer (`<!-- 🪄 -->`).
+This is much more readable in plain text than HTML entity escaping (`/proc/&lt;pid&gt;/exe`). The parser automatically escapes the raw characters for the renderer. The magic wand must wrap the entire turn content. The only things that must be escaped inside a magic wand block are the magic wand markers themselves (`<!-- Literal magic wand 🪄 -->` and `<!-- 🪄 -->`) if they appear literally in the content.
 
 ## Installation
 
