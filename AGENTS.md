@@ -97,7 +97,7 @@ Use linked images (not inline) for compact PR description:
 
 ## Distribution
 
-- **Build from source only** — `cargo install --path .` or `cargo install --git`
+- **Build from source only** — `cargo install --path .` or `cargo install --git https://github.com/magaransoft/session-log-viewer`
 - No pre-built binaries, no pkg registry. Programmer's tool — review src (even via agent) before building. Normalizing binary downloads erodes that habit.
 
 ## Session Logging

@@ -22,7 +22,7 @@ See [`specification/`](specification/) for the full format specification.
 
 ## Installation
 
-Requires [Rust](https://www.rust-lang.org/tools/install) (1.94+):
+Requires [Rust](https://www.rust-lang.org/tools/install) (current stable recommended):
 
 ```bash
 git clone https://github.com/magaransoft/session-log-viewer.git
@@ -30,7 +30,7 @@ cd session-log-viewer
 cargo install --path .
 ```
 
-We don't distribute pre-built binaries. This is a tool for programmers — you have the source, so read it (or have an agent review it) before you build. Building that habit matters more than saving a `cargo install`.
+We don't distribute pre-built binaries. This is a tool for programmers — you have the source, so read it (or have an agent review it) before you build. Building that habit matters more than saving a `cargo install` step.
 
 ## Usage
 
