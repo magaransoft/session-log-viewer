@@ -98,7 +98,7 @@ Use linked images (not inline) for compact PR description:
 ## Distribution
 
 - **Build from source only** — `cargo install --path .` or `cargo install --git`
-- No pre-built binaries, no package registry. This is a programmer's tool — users should review the source (even via an agent) before building. Normalizing binary downloads erodes that habit.
+- No pre-built binaries, no pkg registry. Programmer's tool — review src (even via agent) before building. Normalizing binary downloads erodes that habit.
 
 ## Session Logging
 
