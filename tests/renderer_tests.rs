@@ -84,6 +84,22 @@ fn raw_angle_brackets_from_bad_logger_are_not_rendered_as_html() {
 }
 
 #[test]
+fn literal_pua_characters_in_content_are_preserved() {
+    // If participant content contains actual PUA codepoints (U+E000/U+E001),
+    // they must survive the sentinel round-trip without being converted to
+    // &lt;/&gt; or lost.
+    let log = minimal_chat_log(vec![Section::HumanTurn {
+        speaker: "alice".to_string(),
+        content: format!("PUA chars: {} and {} here", '\u{E000}', '\u{E001}'),
+    }]);
+    let html = renderer::render(&log);
+    assert!(
+        html.contains('\u{E000}') && html.contains('\u{E001}'),
+        "literal PUA characters in content must be preserved, not converted to entities"
+    );
+}
+
+#[test]
 fn javascript_urls_are_stripped() {
     let log = minimal_chat_log(vec![Section::AgentTurn {
         speaker: "Bot🤖".to_string(),

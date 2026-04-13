@@ -80,11 +80,11 @@ fn main() {
         process::exit(1);
     }
 
-    if !no_browser {
-        if let Err(e) = open::that(&dest) {
-            eprintln!("Error opening browser: {}", e);
-            eprintln!("HTML file written to: {}", dest.display());
-            process::exit(1);
-        }
+    if no_browser {
+        println!("{}", dest.display());
+    } else if let Err(e) = open::that(&dest) {
+        eprintln!("Error opening browser: {}", e);
+        eprintln!("HTML file written to: {}", dest.display());
+        process::exit(1);
     }
 }
