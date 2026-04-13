@@ -24,7 +24,7 @@ Key structural elements:
 - Tool calls: `> <emoji> <description>` (flush left, max 4 per turn)
 - Course corrections: 70 `=` delimited, centered `COURSE CORRECTION:` header, before relevant exchange
 - Continued sessions: short (centered) or long (left-aligned) formats
-- Escaping: `<`/`>` always HTML-escaped; `<!-- Literal magic wand 🪄 -->` / `<!-- 🪄 -->` for structural collisions and angle bracket readability
+- Escaping: `<`/`>` HTML-escaped in normal content; raw allowed inside magic wand blocks (parser escapes automatically); `<!-- Literal magic wand 🪄 -->` / `<!-- 🪄 -->` for structural collisions and angle bracket readability
 - Content indentation: one tab per line (structural, stripped by parser)
 - Versioned section separators: `<---magaran/vX.Y.Z--->` (70 chars total) for forward-compatible block extensions; parser skips content from higher versions
 

@@ -457,19 +457,21 @@ fn preserve_escaped_angle_brackets(input: &str) -> String {
     result
 }
 
-/// Replaces temporary PUA placeholder characters back to HTML-escaped angle brackets,
-/// then restores any pre-existing PUA characters that were escaped before processing.
+/// Single-pass restore: converts unescaped PUA_LT/PUA_GT sentinels to `&lt;`/`&gt;`,
+/// and restores escaped PUA characters (PUA_ESC + X → X) to their original form.
 fn restore_escaped_angle_brackets(html: &str) -> String {
-    // First, replace our sentinels with the intended HTML entities
-    let restored = html.replace(PUA_LT, "&lt;").replace(PUA_GT, "&gt;");
-    // Then unescape any original PUA chars: ESC+X → X
-    let mut result = String::with_capacity(restored.len());
-    let mut chars = restored.chars();
+    let mut result = String::with_capacity(html.len());
+    let mut chars = html.chars();
     while let Some(ch) = chars.next() {
         if ch == PUA_ESC {
+            // Escaped original PUA char — emit the next char verbatim
             if let Some(next) = chars.next() {
                 result.push(next);
             }
+        } else if ch == PUA_LT {
+            result.push_str("&lt;");
+        } else if ch == PUA_GT {
+            result.push_str("&gt;");
         } else {
             result.push(ch);
         }
