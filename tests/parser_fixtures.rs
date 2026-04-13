@@ -8,6 +8,7 @@ use std::path::Path;
 
 use view_session::ast::Section;
 use view_session::parser;
+use view_session::renderer;
 
 fn parse_fixture(name: &str) -> view_session::ast::ChatLog {
     let path = Path::new("tests/fixtures").join(name);
@@ -240,4 +241,21 @@ fn session_metadata_has_required_fields() {
             }
         }
     }
+}
+
+// ── Magic wand + angle bracket integration ───────────────────────
+
+#[test]
+fn magic_wand_angle_brackets_render_correctly() {
+    // Loggers may use the magic wand to write raw < and > for readability.
+    // The parser escapes them to &lt;/&gt;, and the renderer preserves them
+    // as visible angle brackets in the HTML output.
+    // Bug replica from secret-agent session log: NovaMage asking about /proc/<pid>/exe.
+    let log = parse_fixture("magic-wand-angle-brackets.chat.md");
+    let html = renderer::render(&log);
+
+    assert!(
+        html.contains("/proc/&lt;pid&gt;/exe"),
+        "literal <pid> from magic wand should render as visible angle brackets"
+    );
 }
