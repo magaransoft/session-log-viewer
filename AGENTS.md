@@ -62,6 +62,7 @@ Integration tests in `tests/parser_fixtures.rs`, run against real `.chat.md` fil
 - **Tests mandatory** — every parser feature needs test cases validating against spec. Include edge cases for escaping, literal blocks, structural collisions.
 - **Spec is source of truth** — code/spec disagree: spec wins. Update code, not spec (unless spec has bug — discuss with user first).
 - **Backwards compatibility** — parser handles all supported format versions. New spec versions must not break older ones.
+- **Draft warning required (until v1.0.0)** — every new spec version file must include draft/volatility warning in its Status line (see `magaran-v0.1.0.md` for example). Remove warning + this rule once v1.0.0 released.
 - **No intermediate files** — only writes temp file for browser. No other output unless CLI flags request it.
 
 ## Branch and Release Workflow
