@@ -78,6 +78,122 @@ pub fn all_themes() -> Vec<Theme> {
             "#,
         },
         Theme {
+            name: "Void",
+            category: "Dark",
+            css_vars: r#"
+                --body-bg: #0a0a0a;
+                --body-bg-image: none;
+                --body-bg-size: auto;
+                --body-bg-position: 0 0;
+                --chat-bg: #111111;
+                --chat-shadow: 0 0 2rem rgba(0, 0, 0, 0.6);
+                --text-color: #e8e8e8;
+
+                --header-bg: #111111;
+                --header-title-color: #ffffff;
+                --meta-bar-bg: #1a1a1a;
+                --meta-bar-border: 0.125rem solid #2a2a2a;
+                --meta-bar-shadow: 0 0.25rem 0.75rem rgba(0, 0, 0, 0.5);
+                --meta-text-color: #888888;
+                --meta-code-bg: #0a0a0a;
+                --meta-code-color: #cccccc;
+
+                --human-bubble-bg: linear-gradient(135deg, #2a2a2a, #1a1a1a);
+                --human-bubble-color: #e8e8e8;
+                --human-speaker-color: #aaaaaa;
+                --human-code-bg: rgba(255, 255, 255, 0.08);
+
+                --agent-bubble-bg: #161616;
+                --agent-bubble-color: #d0d0d0;
+                --agent-bubble-border: 0.0625rem solid #2a2a2a;
+                --agent-speaker-color: #888888;
+
+                --tool-bubble-bg: #0f0f0f;
+                --tool-bubble-border: 0.0625rem solid #222222;
+                --tool-text-color: #999999;
+                --tool-code-bg: rgba(0, 0, 0, 0.4);
+
+                --cc-bg: rgba(255, 255, 255, 0.04);
+                --cc-border: 0.0625rem solid rgba(255, 255, 255, 0.1);
+                --cc-left-border: 0.25rem solid #555555;
+                --cc-header-color: #aaaaaa;
+                --cc-topic-color: #cccccc;
+                --cc-body-color: #888888;
+                --cc-why-color: #d0d0d0;
+                --cc-why-strong-color: #ffffff;
+                --cc-code-bg: #0a0a0a;
+
+                --continued-color: #444444;
+                --continued-line: #222222;
+
+                --code-bg: #0a0a0a;
+                --code-border: 0.0625rem solid #2a2a2a;
+                --code-text-color: #999999;
+
+                --select-bg: #1a1a1a;
+                --select-color: #cccccc;
+                --select-border: 0.0625rem solid #2a2a2a;
+            "#,
+        },
+        Theme {
+            name: "Bye Cornea",
+            category: "Light",
+            css_vars: r#"
+                --body-bg: #ffffff;
+                --body-bg-image: none;
+                --body-bg-size: auto;
+                --body-bg-position: 0 0;
+                --chat-bg: #ffffff;
+                --chat-shadow: 0 0 2rem rgba(0, 0, 0, 0.06);
+                --text-color: #0a0a0a;
+
+                --header-bg: rgba(255, 255, 255, 0.95);
+                --header-title-color: #000000;
+                --meta-bar-bg: #f5f5f5;
+                --meta-bar-border: 0.125rem solid #e0e0e0;
+                --meta-bar-shadow: 0 0.25rem 0.75rem rgba(0, 0, 0, 0.05);
+                --meta-text-color: #666666;
+                --meta-code-bg: #eeeeee;
+                --meta-code-color: #111111;
+
+                --human-bubble-bg: linear-gradient(135deg, #e0e0e0, #f0f0f0);
+                --human-bubble-color: #111111;
+                --human-speaker-color: #555555;
+                --human-code-bg: rgba(0, 0, 0, 0.08);
+
+                --agent-bubble-bg: #f8f8f8;
+                --agent-bubble-color: #111111;
+                --agent-bubble-border: 0.0625rem solid #e0e0e0;
+                --agent-speaker-color: #555555;
+
+                --tool-bubble-bg: #f0f0f0;
+                --tool-bubble-border: 0.0625rem solid #dddddd;
+                --tool-text-color: #333333;
+                --tool-code-bg: rgba(0, 0, 0, 0.04);
+
+                --cc-bg: #f5f5f5;
+                --cc-border: 0.0625rem solid #cccccc;
+                --cc-left-border: 0.25rem solid #333333;
+                --cc-header-color: #333333;
+                --cc-topic-color: #111111;
+                --cc-body-color: #555555;
+                --cc-why-color: #111111;
+                --cc-why-strong-color: #000000;
+                --cc-code-bg: #eeeeee;
+
+                --continued-color: #999999;
+                --continued-line: #e0e0e0;
+
+                --code-bg: #f0f0f0;
+                --code-border: 0.0625rem solid #e0e0e0;
+                --code-text-color: #111111;
+
+                --select-bg: #f5f5f5;
+                --select-color: #111111;
+                --select-border: 0.0625rem solid #cccccc;
+            "#,
+        },
+        Theme {
             name: "Daylight",
             category: "Light",
             css_vars: r#"
@@ -199,10 +315,7 @@ pub fn generate_theme_selector_html(themes: &[Theme]) -> String {
             if !current_category.is_empty() {
                 html.push_str("</optgroup>");
             }
-            html.push_str(&format!(
-                r#"<optgroup label="{}">"#,
-                theme.category
-            ));
+            html.push_str(&format!(r#"<optgroup label="{}">"#, theme.category));
             current_category = theme.category;
         }
         let slug = theme.name.to_lowercase().replace(' ', "-");

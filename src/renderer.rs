@@ -17,12 +17,12 @@ pub fn render(chat_log: &ChatLog) -> String {
     let all_themes = themes::all_themes();
     let theme_css = themes::generate_theme_css(&all_themes);
     let syntax_css = themes::generate_syntax_highlight_css(&all_themes);
-    let theme_selector = themes::generate_theme_selector_html(&all_themes);
-    let highlighter = Highlighter::new();
     let default_theme_slug = all_themes
         .first()
         .map(|t| t.name.to_lowercase().replace(' ', "-"))
         .unwrap_or_else(|| "midnight".to_string());
+    let theme_selector = themes::generate_theme_selector_html(&all_themes);
+    let highlighter = Highlighter::new();
 
     let mut html = String::new();
 
@@ -85,7 +85,9 @@ pub fn render(chat_log: &ChatLog) -> String {
 
     // Close the <div class="chat"> opened by render_session_header().
     // A Session section is always present — the parser rejects files without one.
-    html.push_str("</div>\n</body>\n</html>\n");
+    html.push_str("</div>\n");
+    html.push_str(SCROLL_SCRIPT);
+    html.push_str("</body>\n</html>\n");
 
     html
 }
@@ -511,18 +513,18 @@ body {
 .meta-bar {
     background: var(--meta-bar-bg);
     border-bottom: var(--meta-bar-border);
-    padding: 0.5rem 2.5rem;
-    text-align: center;
+    padding: 0.5rem 1.5rem;
     position: sticky;
     top: 0;
     z-index: 100;
     box-shadow: var(--meta-bar-shadow);
     display: flex;
     align-items: center;
-    justify-content: center;
     gap: 1rem;
 }
 .meta-bar .meta {
+    flex: 1;
+    min-width: 0;
     color: var(--meta-text-color);
     font-size: 1rem;
 }
@@ -538,10 +540,7 @@ body {
 
 /* Theme picker */
 .theme-picker {
-    position: absolute;
-    right: 1.5rem;
-    top: 50%;
-    transform: translateY(-50%);
+    flex-shrink: 0;
 }
 .theme-picker select {
     background: var(--select-bg);
@@ -745,10 +744,10 @@ pre.code-block {
 /* Responsive */
 @media (max-width: 48rem) {
     .header { padding: 1rem 1.25rem 0.5rem; }
-    .meta-bar { flex-direction: column; padding: 0.5rem 1.25rem; }
-    .meta-bar .meta span { display: block; margin: 0.25rem 0; }
-    .meta-bar .meta .sep { display: none; }
-    .theme-picker { position: static; transform: none; margin-top: 0.5rem; }
+    .meta-bar { padding: 0.375rem 1rem; gap: 0.625rem; }
+    .meta-bar .meta { font-size: 0.75rem; }
+    .meta-bar .meta span { margin: 0 0.2rem; }
+    .theme-picker select { font-size: 0.7rem; padding: 0.2rem 0.375rem; }
     .bubble { max-width: 80%; }
     .tool-bubble { max-width: 90%; }
 }
@@ -757,4 +756,25 @@ pre.code-block {
     .tool-bubble { max-width: 95%; }
     .chat { padding: 1rem 0.75rem; }
 }
+@media (max-width: 64rem) {
+    .meta-bar {
+        transition: padding 0.2s ease, gap 0.2s ease;
+    }
+    .meta-bar.scrolled {
+        padding: 0.2rem 1.5rem;
+    }
+    .meta-bar.scrolled .meta { font-size: 0.75rem; }
+    .meta-bar.scrolled .meta span { margin: 0 0.25rem; }
+    .meta-bar.scrolled .theme-picker select { padding: 0.15rem 0.375rem; font-size: 0.7rem; }
+}
+"#;
+
+const SCROLL_SCRIPT: &str = r#"<script>
+(function(){
+  var bar=document.querySelector('.meta-bar');
+  if(!bar)return;
+  function update(){bar.classList.toggle('scrolled',window.scrollY>40);}
+  window.addEventListener('scroll',update,{passive:true});
+})();
+</script>
 "#;

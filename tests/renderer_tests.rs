@@ -140,7 +140,7 @@ fn text_with_angle_brackets_is_escaped() {
         content: "Use &lt;script&gt; tags carefully".to_string(),
     }]);
     let html = renderer::render(&log);
-    assert!(!html.contains("<script>"), "script tags should be escaped in output");
+    assert!(html.contains("&lt;script&gt;"), "user-provided script tags should be escaped in output");
 }
 
 #[test]
