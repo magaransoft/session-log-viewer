@@ -21,7 +21,7 @@ pub fn render(chat_log: &ChatLog) -> String {
         .first()
         .map(|t| t.name.to_lowercase().replace(' ', "-"))
         .unwrap_or_else(|| "midnight".to_string());
-    let theme_selector = themes::generate_theme_selector_html(&all_themes, &default_theme_slug);
+    let theme_selector = themes::generate_theme_selector_html(&all_themes);
     let highlighter = Highlighter::new();
 
     let mut html = String::new();
@@ -542,35 +542,15 @@ body {
 .theme-picker {
     flex-shrink: 0;
 }
-.theme-buttons {
-    display: flex;
-    gap: 0.1875rem;
-    background: rgba(0, 0, 0, 0.25);
-    border-radius: 0.5rem;
-    padding: 0.1875rem;
-}
-.theme-btn {
-    background: transparent;
-    color: var(--meta-text-color);
-    border: none;
-    border-radius: 0.3125rem;
-    padding: 0.25rem 0.625rem;
-    font-size: 0.6875rem;
-    font-family: inherit;
-    font-weight: 500;
-    letter-spacing: 0.02em;
+.theme-picker select {
+    background: var(--select-bg);
+    color: var(--select-color);
+    border: var(--select-border);
+    border-radius: 0.25rem;
+    padding: 0.25rem 0.5rem;
+    font-size: 0.8rem;
     cursor: pointer;
-    transition: background 0.12s, color 0.12s;
-    white-space: nowrap;
-}
-.theme-btn:hover {
-    background: rgba(255, 255, 255, 0.1);
-    color: var(--header-title-color);
-}
-.theme-btn.active {
-    background: rgba(255, 255, 255, 0.15);
-    color: var(--header-title-color);
-    font-weight: 600;
+    outline: none;
 }
 
 /* Chat area */
@@ -764,10 +744,10 @@ pre.code-block {
 /* Responsive */
 @media (max-width: 48rem) {
     .header { padding: 1rem 1.25rem 0.5rem; }
-    .meta-bar { flex-direction: column; padding: 0.5rem 1.25rem; }
-    .meta-bar .meta span { display: block; margin: 0.25rem 0; }
-    .meta-bar .meta .sep { display: none; }
-    .theme-picker { margin-top: 0.25rem; }
+    .meta-bar { padding: 0.375rem 1rem; gap: 0.625rem; }
+    .meta-bar .meta { font-size: 0.75rem; }
+    .meta-bar .meta span { margin: 0 0.2rem; }
+    .theme-picker select { font-size: 0.7rem; padding: 0.2rem 0.375rem; }
     .bubble { max-width: 80%; }
     .tool-bubble { max-width: 90%; }
 }
@@ -785,8 +765,7 @@ pre.code-block {
     }
     .meta-bar.scrolled .meta { font-size: 0.75rem; }
     .meta-bar.scrolled .meta span { margin: 0 0.25rem; }
-    .meta-bar.scrolled .theme-buttons { gap: 0.125rem; padding: 0.125rem; }
-    .meta-bar.scrolled .theme-btn { padding: 0.15rem 0.5rem; font-size: 0.625rem; }
+    .meta-bar.scrolled .theme-picker select { padding: 0.15rem 0.375rem; font-size: 0.7rem; }
 }
 "#;
 

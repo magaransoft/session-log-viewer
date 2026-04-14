@@ -78,7 +78,7 @@ pub fn all_themes() -> Vec<Theme> {
             "#,
         },
         Theme {
-            name: "Dark",
+            name: "Void",
             category: "Dark",
             css_vars: r#"
                 --body-bg: #0a0a0a;
@@ -136,7 +136,7 @@ pub fn all_themes() -> Vec<Theme> {
             "#,
         },
         Theme {
-            name: "White",
+            name: "Bye Cornea",
             category: "Light",
             css_vars: r#"
                 --body-bg: #ffffff;
@@ -298,25 +298,35 @@ pub fn generate_syntax_highlight_css(themes: &[Theme]) -> String {
     css
 }
 
-/// Generate the theme selector HTML (pill buttons).
-/// Generates a row of `<button>` elements for the theme picker. Clicking a
-/// button sets `data-theme` on `<html>` and marks itself active. The button
-/// matching `active_slug` starts with the `active` class.
-// Note: theme names/slugs are not HTML-escaped here because they are
+/// Generate the theme selector HTML (dropdown).
+/// Generates the HTML `<select>` dropdown for the theme picker, with options
+/// grouped by category.
+// Note: theme names/categories are not HTML-escaped here because they are
 // hardcoded &'static str literals, not user input. Only user-facing content
 // (parsed from chat logs) is escaped.
-pub fn generate_theme_selector_html(themes: &[Theme], active_slug: &str) -> String {
-    let mut html = String::from(r#"<div class="theme-buttons" role="group" aria-label="Select theme">"#);
+pub fn generate_theme_selector_html(themes: &[Theme]) -> String {
+    let mut html = String::from(
+        r#"<select id="theme-selector" aria-label="Select theme" onchange="document.documentElement.setAttribute('data-theme', this.value)">"#,
+    );
+
+    let mut current_category = "";
     for theme in themes {
+        if theme.category != current_category {
+            if !current_category.is_empty() {
+                html.push_str("</optgroup>");
+            }
+            html.push_str(&format!(r#"<optgroup label="{}">"#, theme.category));
+            current_category = theme.category;
+        }
         let slug = theme.name.to_lowercase().replace(' ', "-");
-        let active_class = if slug == active_slug { " active" } else { "" };
         html.push_str(&format!(
-            r#"<button class="theme-btn{active_class}" data-theme-value="{slug}" aria-label="{name} theme" onclick="(function(btn,slug){{document.documentElement.setAttribute('data-theme',slug);document.querySelectorAll('.theme-btn').forEach(function(b){{b.classList.remove('active')}});btn.classList.add('active')}})(this,'{slug}')">{name}</button>"#,
-            active_class = active_class,
-            slug = slug,
-            name = theme.name,
+            r#"<option value="{}">{}</option>"#,
+            slug, theme.name
         ));
     }
-    html.push_str("</div>");
+    if !current_category.is_empty() {
+        html.push_str("</optgroup>");
+    }
+    html.push_str("</select>");
     html
 }
