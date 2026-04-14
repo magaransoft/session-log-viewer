@@ -2,6 +2,8 @@
 
 A Rust CLI tool that transforms `.chat.md` session transcripts into styled HTML and opens them in the browser. Designed for presenting and sharing AI-agent programming sessions with teams.
 
+> **⚠️ Draft Specification** — The Magaran format specification is pre-v1.0.0 and subject to breaking changes without notice. Do not depend on format stability until v1.0.0 is released.
+
 ## What it does
 
 `view-session` takes a `.chat.md` file — a structured transcript of a human-agent coding session — and renders it as a polished HTML page in your default browser. No intermediate files to manage, no servers to run.

@@ -1,6 +1,6 @@
 # Magaran Chat Log Format — v0.1.0
 
-**Status:** Draft
+**Status:** Draft — This specification is pre-v1.0.0 and subject to breaking changes. Do not depend on format stability until v1.0.0 is released.
 
 See [ABOUT.md](ABOUT.md) for format purpose, design goals, and versioning conventions.
 

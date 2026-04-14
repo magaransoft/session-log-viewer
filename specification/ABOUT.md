@@ -1,5 +1,7 @@
 # Magaran Chat Log Format
 
+> **⚠️ Draft Specification** — The Magaran format is pre-v1.0.0 and subject to breaking changes between versions. Do not depend on format stability until v1.0.0 is released.
+
 ## Purpose
 
 The Magaran chat log format (`.chat.md`) is a structured markdown-compatible format for recording session transcripts between humans and AI agents.
