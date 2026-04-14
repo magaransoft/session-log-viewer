@@ -17,12 +17,12 @@ pub fn render(chat_log: &ChatLog) -> String {
     let all_themes = themes::all_themes();
     let theme_css = themes::generate_theme_css(&all_themes);
     let syntax_css = themes::generate_syntax_highlight_css(&all_themes);
-    let theme_selector = themes::generate_theme_selector_html(&all_themes);
-    let highlighter = Highlighter::new();
     let default_theme_slug = all_themes
         .first()
         .map(|t| t.name.to_lowercase().replace(' ', "-"))
         .unwrap_or_else(|| "midnight".to_string());
+    let theme_selector = themes::generate_theme_selector_html(&all_themes, &default_theme_slug);
+    let highlighter = Highlighter::new();
 
     let mut html = String::new();
 
@@ -85,7 +85,9 @@ pub fn render(chat_log: &ChatLog) -> String {
 
     // Close the <div class="chat"> opened by render_session_header().
     // A Session section is always present — the parser rejects files without one.
-    html.push_str("</div>\n</body>\n</html>\n");
+    html.push_str("</div>\n");
+    html.push_str(SCROLL_SCRIPT);
+    html.push_str("</body>\n</html>\n");
 
     html
 }
@@ -511,18 +513,18 @@ body {
 .meta-bar {
     background: var(--meta-bar-bg);
     border-bottom: var(--meta-bar-border);
-    padding: 0.5rem 2.5rem;
-    text-align: center;
+    padding: 0.5rem 1.5rem;
     position: sticky;
     top: 0;
     z-index: 100;
     box-shadow: var(--meta-bar-shadow);
     display: flex;
     align-items: center;
-    justify-content: center;
     gap: 1rem;
 }
 .meta-bar .meta {
+    flex: 1;
+    min-width: 0;
     color: var(--meta-text-color);
     font-size: 1rem;
 }
@@ -538,20 +540,37 @@ body {
 
 /* Theme picker */
 .theme-picker {
-    position: absolute;
-    right: 1.5rem;
-    top: 50%;
-    transform: translateY(-50%);
+    flex-shrink: 0;
 }
-.theme-picker select {
-    background: var(--select-bg);
-    color: var(--select-color);
-    border: var(--select-border);
-    border-radius: 0.25rem;
-    padding: 0.25rem 0.5rem;
-    font-size: 0.8rem;
+.theme-buttons {
+    display: flex;
+    gap: 0.1875rem;
+    background: rgba(0, 0, 0, 0.25);
+    border-radius: 0.5rem;
+    padding: 0.1875rem;
+}
+.theme-btn {
+    background: transparent;
+    color: var(--meta-text-color);
+    border: none;
+    border-radius: 0.3125rem;
+    padding: 0.25rem 0.625rem;
+    font-size: 0.6875rem;
+    font-family: inherit;
+    font-weight: 500;
+    letter-spacing: 0.02em;
     cursor: pointer;
-    outline: none;
+    transition: background 0.12s, color 0.12s;
+    white-space: nowrap;
+}
+.theme-btn:hover {
+    background: rgba(255, 255, 255, 0.1);
+    color: var(--header-title-color);
+}
+.theme-btn.active {
+    background: rgba(255, 255, 255, 0.15);
+    color: var(--header-title-color);
+    font-weight: 600;
 }
 
 /* Chat area */
@@ -748,7 +767,7 @@ pre.code-block {
     .meta-bar { flex-direction: column; padding: 0.5rem 1.25rem; }
     .meta-bar .meta span { display: block; margin: 0.25rem 0; }
     .meta-bar .meta .sep { display: none; }
-    .theme-picker { position: static; transform: none; margin-top: 0.5rem; }
+    .theme-picker { margin-top: 0.25rem; }
     .bubble { max-width: 80%; }
     .tool-bubble { max-width: 90%; }
 }
@@ -757,4 +776,26 @@ pre.code-block {
     .tool-bubble { max-width: 95%; }
     .chat { padding: 1rem 0.75rem; }
 }
+@media (max-width: 64rem) {
+    .meta-bar {
+        transition: padding 0.2s ease, gap 0.2s ease;
+    }
+    .meta-bar.scrolled {
+        padding: 0.2rem 1.5rem;
+    }
+    .meta-bar.scrolled .meta { font-size: 0.75rem; }
+    .meta-bar.scrolled .meta span { margin: 0 0.25rem; }
+    .meta-bar.scrolled .theme-buttons { gap: 0.125rem; padding: 0.125rem; }
+    .meta-bar.scrolled .theme-btn { padding: 0.15rem 0.5rem; font-size: 0.625rem; }
+}
+"#;
+
+const SCROLL_SCRIPT: &str = r#"<script>
+(function(){
+  var bar=document.querySelector('.meta-bar');
+  if(!bar)return;
+  function update(){bar.classList.toggle('scrolled',window.scrollY>40);}
+  window.addEventListener('scroll',update,{passive:true});
+})();
+</script>
 "#;
